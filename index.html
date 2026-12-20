@@ -502,6 +502,10 @@
   .lgrow .lgn { flex: 1; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lgrow .lgc { font-family: var(--display); font-weight: 800; }
   .lgrow.me { outline: 3px solid var(--yellow); }
+  .lgtabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .lgtabs button { flex: 1 1 auto; border: 0; border-radius: 999px; padding: 9px 12px; font: 700 0.875rem var(--body); background: rgba(255,255,255,0.22); color: var(--onbg, #fff); }
+  .lgtabs button.on { background: var(--surface); color: var(--fg); }
+  .lgdots { text-align: center; color: var(--onbg-muted); font-weight: 800; }
   #word.cloze { font-size: clamp(1.25rem, 5.5vw, 1.75rem); line-height: 1.35; font-weight: 700; }
   #word .gap { display: inline-block; min-width: 3.5em; padding: 0 6px; margin: 0 2px; border-bottom: 3px dashed currentColor; color: var(--muted); }
   #word .gap.filled { color: #12823A; border-bottom-style: solid; }
@@ -749,6 +753,11 @@
   <section class="pick" id="league" hidden>
     <button type="button" class="back" id="backLg">← Menu</button>
     <h2 class="q">🏆 League with friends</h2>
+    <div class="lgtabs" id="lgTabs" role="tablist">
+      <button type="button" data-t="fr" class="on">👥 Friends</button>
+      <button type="button" data-t="day">🌍 Top 10 today</button>
+      <button type="button" data-t="week">🌍 Top 10 this week</button>
+    </div>
     <p class="sub2" id="lgSub">Cards this week. A new week starts on Monday.</p>
     <div class="remrow" id="lgSignin" hidden>
       <p class="vtip">Sign in to join the league with your friends.</p>
@@ -3283,9 +3292,9 @@
   }
   function lgPush() {
     var u = fbUser; if (!u || !window.WTFB || !S.nick) return;
-    var c = Math.min(20000, weekCards()), wk = weekKey();
-    if (S.lgs === wk + ':' + c + ':' + S.nick) return;
-    WTFB.leaguePut(wk, u.uid, { n: S.nick, c: c }).then(function () { S.lgs = wk + ':' + c + ':' + S.nick; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }, function () {});
+    var c = Math.min(20000, weekCards()), wk = weekKey(), dc = Math.min(20000, todayCards()), dk = 'd' + dayKey(), sig = wk + ':' + c + ':' + dk + ':' + dc + ':' + S.nick;
+    if (S.lgs === sig) return;
+    Promise.all([WTFB.leaguePut(wk, u.uid, { n: S.nick, c: c }), dc ? WTFB.leaguePut(dk, u.uid, { n: S.nick, c: dc }) : null]).then(function () { S.lgs = sig; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }, function () {});
     /* tell friends whose link we opened that we are in their league */
     var fr = Object.keys(S.friends || {}); if (S.ref && S.ref.by) fr.push(S.ref.by);
     fr.forEach(function (o) { if (o !== u.uid && !(S.frs && S.frs[o])) WTFB.frAdd(o, u.uid).then(function () { S.frs = S.frs || {}; S.frs[o] = 1; }, function () {}); });
@@ -3308,12 +3317,50 @@
     lgRender(null);
     if (!on) { if (SY.uid) fbLoad().then(function () { setTimeout(function () { if (!$('league').hidden && fbUser) showLeague(); }, 1500); }, function () {}); return; }
     lgPush();
-    var u = fbUser;
+    var u = fbUser, tab = lgTab;
+    $('lgSub').textContent = tab === 'fr' ? 'Cards this week. A new week starts on Monday.' : (tab === 'day' ? 'The 10 players with the most cards today.' : 'The 10 players with the most cards this week.');
+    if (tab !== 'fr') { lgTop(u, tab); return; }
     lgFriends(u).then(function (ids) { return WTFB.leagueGet(weekKey(), ids); }).then(function (list) {
-      if ($('league').hidden) return;
+      if ($('league').hidden || lgTab !== 'fr') return;
       lgRender(list.filter(Boolean));
     }, function () { lgRender([]); });
   }
+  var lgTab = 'fr';
+  function lgTop(u, tab) {
+    var period = tab === 'day' ? 'd' + dayKey() : weekKey(), mine = Math.min(20000, tab === 'day' ? todayCards() : weekCards());
+    $('lgEmpty').hidden = true;
+    WTFB.top(period, 10).then(function (list) {
+      if ($('league').hidden || lgTab !== tab) return;
+      var R = $('lgRows'); R.textContent = '';
+      var inTop = false;
+      list.forEach(function (p, i) {
+        var me = p.id === u.uid; if (me) { inTop = true; p.c = Math.max(p.c || 0, mine); }
+        R.appendChild(lgRow(i + 1, me ? (S.nick || p.n) : p.n, p.c, me));
+      });
+      if (!list.length) { var e = document.createElement('p'); e.className = 'sub2'; e.textContent = 'Nobody has played yet. Be the first!'; R.appendChild(e); }
+      if (!inTop && S.nick && mine > 0) {
+        WTFB.rankOf(period, mine).then(function (rk) {
+          if ($('league').hidden || lgTab !== tab) return;
+          var d = document.createElement('div'); d.className = 'lgdots'; d.textContent = '⋯'; R.appendChild(d);
+          R.appendChild(lgRow(rk, S.nick, mine, true));
+        }, function () {});
+      }
+    }, function () { $('lgRows').textContent = ''; });
+  }
+  function lgRow(place, name, c, me) {
+    var r = document.createElement('div'); r.className = 'lgrow' + (me ? ' me' : '');
+    var a = document.createElement('span'); a.className = 'lgp'; a.textContent = place <= 3 ? ['🥇', '🥈', '🥉'][place - 1] : String(place);
+    var n = document.createElement('span'); n.className = 'lgn'; n.textContent = name || '?'; n.setAttribute('translate', 'no');
+    var cc = document.createElement('span'); cc.className = 'lgc'; cc.textContent = (c || 0) + ' 🃏';
+    r.appendChild(a); r.appendChild(n); r.appendChild(cc); return r;
+  }
+  [].forEach.call(document.querySelectorAll('#lgTabs button'), function (b) {
+    b.addEventListener('click', function () {
+      lgTab = b.getAttribute('data-t');
+      [].forEach.call(document.querySelectorAll('#lgTabs button'), function (x) { x.classList.toggle('on', x === b); });
+      showLeague();
+    });
+  });
   function lgRender(list) {
     var R = $('lgRows'); R.textContent = '';
     if (!list) return;
