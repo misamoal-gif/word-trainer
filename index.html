@@ -558,7 +558,13 @@
     <div class="card" id="ltCard">
       <p class="prompt" id="ltPrompt"></p>
       <p class="word" id="ltWord"></p>
+      <p class="sub2 dark" id="ltHow"></p>
       <div class="opts" id="ltOpts"></div>
+      <form id="ltForm" autocomplete="off" hidden>
+        <input type="text" id="ltAns" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Your answer">
+        <div class="row"><button type="submit" class="primary">Check</button></div>
+      </form>
+      <div class="fb" id="ltFb" hidden><p class="head" id="ltFbHead"></p><p class="ans" id="ltFbAns"></p></div>
       <button type="button" class="ghost" id="ltSkip">I don't know</button>
     </div>
     <div class="card" id="ltDone" hidden>
@@ -1767,10 +1773,11 @@
   var LT = null;
   function showTest() {
     screen('ltest');
-    LT = { n: 25, i: 0, lv: 0, run: 0, st: {}, used: {}, known: [], ok: 0 };
+    LT = { n: 25, i: 0, lv: 0, run: 0, cap: LV.length - 1, st: {}, miss: {}, used: {}, known: [], ok: 0, busy: false };
     $('ltCard').hidden = false; $('ltDone').hidden = true;
     ltNext();
   }
+  var TYPE_FROM = 3; /* from B1 the learner has to write the word */
   function ltPick() {
     var lv = LV[LT.lv], pool = words().filter(function (w) { return w.lv === lv && w.gl.length && !LT.used[w.id]; });
     if (!pool.length) pool = words().filter(function (w) { return w.lv === lv && w.gl.length; });
@@ -1778,11 +1785,21 @@
   }
   function ltNext() {
     if (LT.i >= LT.n) { ltEnd(); return; }
-    var q = ltPick(); LT.q = q;
+    var q = ltPick(), typed = LT.lv >= TYPE_FROM, lg = byCode(S.target); LT.q = q; LT.busy = false;
     $('ltBar').style.width = Math.round(LT.i / LT.n * 100) + '%';
     $('ltPrompt').textContent = 'Question ' + (LT.i + 1) + ' of ' + LT.n + ' · ' + q.lv;
-    setWord($('ltWord'), q.w, true);
+    $('ltFb').hidden = true; $('ltSkip').hidden = false;
     var box = $('ltOpts'); box.textContent = '';
+    box.hidden = typed; $('ltForm').hidden = !typed;
+    if (typed) {
+      setWord($('ltWord'), q.gl.slice(0, 2).join(' / '), false);
+      $('ltHow').textContent = 'Write in ' + lg.name;
+      $('ltAns').value = ''; $('ltAns').disabled = false; $('ltAns').setAttribute('lang', S.target);
+      try { $('ltAns').focus({ preventScroll: true }); } catch (e) {}
+      return;
+    }
+    setWord($('ltWord'), q.w, true);
+    $('ltHow').textContent = 'Choose the translation';
     var right = q.gl[0], seen = {}; seen[norm(right)] = 1;
     var pool = shuffle(words().filter(function (w) { return w.lv === q.lv && w.id !== q.id; }).slice()), picks = [];
     for (var i = 0; i < pool.length && picks.length < 4; i++) { var k = norm(pool[i].gl[0]); if (!k || seen[k]) continue; seen[k] = 1; picks.push(pool[i].gl[0]); }
@@ -1794,19 +1811,33 @@
     });
   }
   function ltAnswer(q, ok) {
-    var k = LT.lv, st = LT.st[k] || (LT.st[k] = { c: 0, r: 0 });
+    if (LT.busy) return; LT.busy = true;
+    var k = LT.lv, typed = k >= TYPE_FROM, st = LT.st[k] || (LT.st[k] = { c: 0, r: 0 });
     st.c++;
     if (ok) {
       st.r++; LT.ok++; LT.known.push(q); LT.run++;
-      if (LT.run >= 2 && LT.lv < LV.length - 1) { LT.lv++; LT.run = 0; }
+      if (LT.run >= 2 && LT.lv < LT.cap) { LT.lv++; LT.run = 0; }
     } else {
-      LT.run = 0; if (LT.lv > 0) LT.lv--;
+      LT.run = 0;
+      if (typed) {
+        /* one miss is not enough: check two more words of the same level, then step down for good */
+        LT.miss[k] = (LT.miss[k] || 0) + 1;
+        if (LT.miss[k] >= 2) { LT.cap = Math.max(0, k - 1); LT.lv = LT.cap; }
+      } else if (LT.lv > 0) LT.lv--;
     }
-    beep(ok); LT.i++; ltNext();
+    beep(ok); LT.i++;
+    if (typed) {
+      $('ltForm').hidden = true; $('ltSkip').hidden = true;
+      $('ltFb').className = 'fb ' + (ok ? 'ok' : 'no'); $('ltFb').hidden = false;
+      $('ltFbHead').textContent = ok ? 'Correct' : 'Remember:';
+      $('ltFbAns').setAttribute('lang', S.target); $('ltFbAns').textContent = q.w + (q.ro ? ' · ' + q.ro : '');
+      setTimeout(ltNext, ok ? 800 : 1600);
+    } else ltNext();
   }
   function ltEnd() {
     var best = -1;
-    for (var i = 0; i < LV.length; i++) { var st = LT.st[i]; if (st && st.c >= 3 && st.r / st.c >= 0.75) best = i; }
+    for (var i = 0; i < LV.length; i++) { var st = LT.st[i]; if (st && st.c >= 3 && st.r / st.c >= (i >= TYPE_FROM ? 0.66 : 0.75)) best = i; }
+    if (best > LT.cap) best = LT.cap;
     var level = LV[Math.max(0, best)];
     S.placed[S.target] = level;
     var pr = P();
@@ -1819,7 +1850,21 @@
     $('ltStart').textContent = 'Start ' + level;
     LT.level = level; confetti();
   }
-  $('ltSkip').addEventListener('click', function () { if (LT && LT.q) ltAnswer(LT.q, false); });
+  $('ltForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!LT || !LT.q || LT.busy) return;
+    var raw = $('ltAns').value; if (!norm(raw)) return;
+    var keep = curDir; curDir = 'nt'; var r = judge(LT.q, raw);
+    if (r !== 'ok' && r !== 'near') {
+      /* a synonym with the same meaning also counts (e.g. big / large) */
+      var g0 = norm(LT.q.gl[0]);
+      words().some(function (w) { if (w.id !== LT.q.id && norm(w.gl[0]) === g0) { var x = judge(w, raw); if (x === 'ok' || x === 'near') { r = x; return true; } } return false; });
+    }
+    curDir = keep;
+    $('ltAns').disabled = true;
+    ltAnswer(LT.q, r === 'ok' || r === 'near');
+  });
+  $('ltSkip').addEventListener('click', function () { if (LT && LT.q && !LT.busy) ltAnswer(LT.q, false); });
   $('ltStart').addEventListener('click', function () { S.lvl = LT.level; S.tp = ALL; save(); showStudy(); });
   $('ltMenu').addEventListener('click', showMenu);
   $('backTest').addEventListener('click', showMenu);
