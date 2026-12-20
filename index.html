@@ -1589,14 +1589,14 @@
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function pickMode(w) {
     var r = Math.random(), p = S.play;
-    if (!canSpeak) p = p === 'hear_write' ? 'see_write' : (p === 'hear_cards' ? 'see_cards' : p);
+    if (!canSpeak || !earOk(w)) p = p === 'hear_write' ? 'see_write' : (p === 'hear_cards' ? 'see_cards' : p);
     if (p === 'see_write') return 'type';
     if (p === 'hear_write') return 'ear_type';
     if (p === 'see_cards') return S.dir === 'nt' ? 'mc_nt' : 'mc_tn';
     if (p === 'hear_cards') return 'mc_ear';
     if (p === 'sentences') return clozeOf(w) ? 'cloze' : 'mc_tn';
     if (p === 'articles') return artInfo(w) ? 'art' : 'mc_tn';
-    var o = ['mc_tn', 'mc_nt', 'type']; if (canSpeak) o.push('mc_ear', 'ear_type');
+    var o = ['mc_tn', 'mc_nt', 'type']; if (canSpeak && earOk(w)) o.push('mc_ear', 'ear_type');
     if (clozeOf(w)) o.push('cloze', 'cloze');
     if (artInfo(w)) o.push('art');
     return o[Math.floor(r * o.length)];
@@ -1706,7 +1706,7 @@
       b.setAttribute('lang', side === 'L' ? S.target : S.native);
       b.addEventListener('click', function () {
         if (b.disabled) return;
-        if (side === 'L') speak(w.w, byCode(S.target).tts, 0.9);
+        if (side === 'L') speak(sayText(w), byCode(S.target).tts, 0.9);
         if (!sel || sel.side === side) {
           if (sel) sel.b.classList.remove('sel');
           sel = { b: b, w: w, side: side }; b.classList.add('sel'); return;
@@ -1891,11 +1891,22 @@
   }
   function gapFill(t) { var g = document.querySelector('#word .gap'); if (g) { g.textContent = t; g.classList.add('filled'); } }
 
+  /* text for the voice: some words are read wrongly on their own (a lone "I" or "y" is read as a letter name),
+     notes in brackets are not read, and "…" is a pause */
+  var SAYFIX = { en: { 'I': 'eye' }, es: { 'y': 'i' } };
+  var NOEAR = { pl: { z: 1, w: 1 }, uk: { 'з': 1, 'в': 1 }, ar: { 'و': 1 } };
+  function sayText(w, text) {
+    var t = String(text || w.w), f = SAYFIX[S.target];
+    if (f && f[t] !== undefined) return f[t];
+    if (NOEAR[S.target] && NOEAR[S.target][t]) { var e = exFor(w); if (e && e[0]) return e[0]; }
+    return t.replace(/\s*\([^)]*\)/g, '').replace(/\s*(…|\.\.\.)\s*/g, ', ').trim() || t;
+  }
+  function earOk(w) { return !(NOEAR[S.target] && NOEAR[S.target][w.w]); }
   function say(rate, variant) {
     if (!cur) return;
     var lg = byCode(S.target), tag = lg.tts, text = cur.w;
     if (S.target === 'en' && variant === 'us') { tag = 'en-US'; text = cur.alt || cur.w; }
-    speak(text, tag, rate);
+    speak(sayText(cur, text), tag, rate);
   }
 
   function finish(result) {
