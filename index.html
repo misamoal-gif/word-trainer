@@ -485,6 +485,9 @@
   .seg.play button[aria-pressed="true"] { background: var(--yellow); color: #1B1033; }
   #voiceSel { flex: 1; min-width: 0; }
   .acctbox input { flex: 1 1 100%; }
+  #word.cloze { font-size: clamp(1.25rem, 5.5vw, 1.75rem); line-height: 1.35; font-weight: 700; }
+  #word .gap { display: inline-block; min-width: 3.5em; padding: 0 6px; margin: 0 2px; border-bottom: 3px dashed currentColor; color: var(--muted); }
+  #word .gap.filled { color: #12823A; border-bottom-style: solid; }
   .fbbox textarea { flex: 1 1 100%; font: 500 1rem/1.4 var(--body); padding: 10px; border-radius: 10px; border: 1.5px solid var(--line); resize: vertical; }
   .acctbox .ghost { flex: 1 1 auto; }
   .vtip { margin: 0; flex: 1 1 100%; font-size: 0.8125rem; color: var(--muted); }
@@ -1020,14 +1023,17 @@
   /* Daily goals: cards, minutes (about 5-6 seconds a card), name. FREE_LIMIT = cards a day on the free plan. */
   var GOALS = [[50, 5, 'Light'], [100, 10, 'Regular'], [150, 15, 'Serious'], [200, 20, 'Intense']];
   var FREE_LIMIT = 200;
-  var PLAYS = ['see_write', 'hear_write', 'see_cards', 'hear_cards', 'mix'];
+  var PLAYS = ['see_write', 'hear_write', 'see_cards', 'hear_cards', 'sentences', 'articles', 'mix'];
   var PLAYDEF = {
     see_write: ['👀✍️', 'See and write', 'You see the word and type the answer'],
     hear_write: ['👂✍️', 'Hear and write', 'You hear the word and type it'],
     see_cards: ['👀🃏', 'See and choose', 'You see the word and pick the right card'],
     hear_cards: ['👂🃏', 'Hear and choose', 'You hear the word and pick the right card'],
+    sentences: ['🧩', 'Fill in the sentence', 'A real sentence with a gap: pick the missing word'],
+    articles: ['🎯', 'Articles', 'Pick the right article for each noun'],
     mix: ['🎲', 'Mix', 'All kinds of exercises in turn']
   };
+  var ARTS = { nl: ['de', 'het'], de: ['der', 'die', 'das'], fr: ['le', 'la'], es: ['el', 'la'], pt: ['o', 'a'], it: ['il', 'lo', 'la'] };
   var S = { native: '', target: '', dir: 'tn', lvl: ALL, tp: ALL, auto: false, play: 'see_cards', voice: {}, sfx: true, goal: 50, ach: {}, placed: {}, maxCombo: 0, flags: {}, skin: '', days: {}, talk: {}, prog: {}, mine: {}, star: {}, groups: {}, edit: {} };
   try {
     var saved = localStorage.getItem(KEY);
@@ -1111,8 +1117,42 @@
     return w.tp.indexOf(tp) >= 0;
   }
   function scope() {
-    var l = words();
-    return l.filter(function (w) { return (S.lvl === ALL || w.lv === S.lvl) && inTp(w, S.tp); });
+    var l = words(), art = S.play === 'articles' && ARTS[S.target];
+    return l.filter(function (w) { return (S.lvl === ALL || w.lv === S.lvl) && inTp(w, S.tp) && (!art || artInfo(w)); });
+  }
+  /* noun with article: {a: article, n: noun, o: article choices} */
+  function artInfo(w) {
+    var o = ARTS[S.target]; if (!o || !w || !w.w) return null;
+    var p = w.w.split(' '); if (p.length !== 2 || o.indexOf(p[0]) < 0) return null;
+    if (S.target === 'de' && p[1].charAt(0) === p[1].charAt(0).toLowerCase()) return null;
+    return { a: p[0], n: p[1], o: o };
+  }
+  function bareWord(w) {
+    var a = artInfo(w); if (a) return a.n;
+    var x = String(w.w).replace(/^(zich|sich|se|s'|si|to) /i, '').replace(/^[lL]['’]/, '');
+    var o = ARTS[S.target], p = x.split(' '); if (o && p.length > 2 && o.indexOf(p[0]) >= 0) x = p.slice(1).join(' ');
+    if (S.target === 'ar') x = x.replace(/[\u064B-\u065F\u0670]/g, '');
+    return x;
+  }
+  /* example sentence with the word cut out: {pre, ans, post} */
+  function clozeOf(w) {
+    var ex = exFor(w); if (!ex || !ex[0]) return null;
+    var sen = ex[0], bare = bareWord(w), low = sen.toLowerCase(), b = bare.toLowerCase();
+    if (!b) return null;
+    if (S.target === 'zh' || bare.indexOf(' ') >= 0) {
+      var i = low.indexOf(b); if (i < 0) return null;
+      return { pre: sen.slice(0, i), ans: sen.substr(i, b.length), post: sen.slice(i + b.length) };
+    }
+    var re; try { re = /[\p{L}\p{M}'’-]+/gu; } catch (e) { return null; }
+    var m, best = null, stem = b.length >= 5 ? b.slice(0, b.length - 2) : b;
+    while ((m = re.exec(sen))) {
+      var t = m[0], tl = t.toLowerCase();
+      if (tl === b) { best = m; break; }
+      if (!best && b.length >= 4 && tl.indexOf(stem) === 0 && tl.length - b.length <= 4) best = m;
+      if (!best && S.target === 'ar' && b.length >= 3 && tl.indexOf(b) > 0 && tl.length - b.length <= 3) best = m;
+    }
+    if (!best) return null;
+    return { pre: sen.slice(0, best.index), ans: best[0], post: sen.slice(best.index + best[0].length) };
   }
 
   /* ---------- answer checking ---------- */
@@ -1396,7 +1436,11 @@
   function loadEx(code) {
     if (EX[code]) return;
     EX[code] = {};
-    fetch('ex/' + code + '.json').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { EX[code] = j; }).catch(function () { delete EX[code]; });
+    fetch('ex/' + code + '.json').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+      EX[code] = j;
+      /* sentence mode: the first card may have been shown before the sentences arrived */
+      if (code === S.target && S.play === 'sentences' && cur && !answered && curMode !== 'cloze' && !$('study').hidden && clozeOf(cur)) show();
+    }).catch(function () { delete EX[code]; });
   }
   function exFor(w) { var m = EX[S.target] || {}, v = m[w.w]; if (!v) return null; return typeof v === 'string' ? [v, ''] : v; }
   function toast(msg) {
@@ -1462,7 +1506,11 @@
     if (p === 'hear_write') return 'ear_type';
     if (p === 'see_cards') return S.dir === 'nt' ? 'mc_nt' : 'mc_tn';
     if (p === 'hear_cards') return 'mc_ear';
+    if (p === 'sentences') return clozeOf(w) ? 'cloze' : 'mc_tn';
+    if (p === 'articles') return artInfo(w) ? 'art' : 'mc_tn';
     var o = ['mc_tn', 'mc_nt', 'type']; if (canSpeak) o.push('mc_ear', 'ear_type');
+    if (clozeOf(w)) o.push('cloze', 'cloze');
+    if (artInfo(w)) o.push('art');
     return o[Math.floor(r * o.length)];
   }
   function setPlay(m) {
@@ -1472,11 +1520,13 @@
     var mb = $('modeBtn'); mb.textContent = '';
     [d[0] + ' ', d[1], ' ▾'].forEach(function (x) { var sp = document.createElement('span'); sp.textContent = x; mb.appendChild(sp); });
     $('dirSeg').hidden = !(m === 'see_write' || m === 'see_cards');
+    if (m === 'sentences') loadEx(S.target);
   }
   function openModePick(after) {
     var L = $('mpList'); L.textContent = '';
     PLAYS.forEach(function (k) {
       if (!canSpeak && (k === 'hear_write' || k === 'hear_cards')) return;
+      if (k === 'articles' && !ARTS[S.target]) return;
       var d = PLAYDEF[k], b = document.createElement('button');
       b.type = 'button'; b.className = 'mpopt' + (S.play === k ? ' on' : '');
       var i = document.createElement('span'); i.className = 'mpi'; i.textContent = d[0];
@@ -1661,8 +1711,11 @@
       $('ask').hidden = true;
       return;
     }
+    if (S.play === 'articles' && !ARTS[S.target]) setPlay('mix');
     curMode = pickMode(cur);
     curDir = curMode === 'type' ? S.dir : (curMode === 'mc_tn' ? 'tn' : 'nt');
+    $('word').classList.remove('cloze');
+    if (curMode === 'cloze' || curMode === 'art') { showSpecial(); return; }
     var tn = curDir === 'tn', ear = curMode === 'mc_ear' || curMode === 'ear_type', mc = curMode.indexOf('mc_') === 0;
     $('prompt').textContent = { mc_tn: 'Choose the translation', mc_nt: 'Choose the word in ' + lg.name, mc_ear: 'Listen and choose', ear_type: 'Listen and write in ' + lg.name }[curMode] || (tn ? ('Translate into ' + nat.name) : ('Write in ' + lg.name));
     $('word').classList.toggle('ear', ear);
@@ -1701,6 +1754,55 @@
     if (!mc) { try { inp.focus({ preventScroll: true }); } catch (e) {} }
   }
 
+  /* cloze ("fill in the sentence") and article cards: both answered by tapping one of the options */
+  function showSpecial() {
+    var lg = byCode(S.target), wd = $('word'), sub = $('sub');
+    $('prompt').textContent = curMode === 'art' ? 'Choose the article' : 'Fill in the missing word';
+    wd.classList.remove('ear'); $('ex').hidden = true; $('form').hidden = true; $('opts').hidden = false;
+    $('micAskRow').hidden = true; $('micRes').hidden = true; showListen(false);
+    var em = emoFor(cur); $('pic').textContent = em; $('pic').hidden = !em || curMode === 'cloze';
+    var right, labels = [];
+    if (curMode === 'art') {
+      var a = artInfo(cur);
+      setWord(wd, '___ ' + a.n, true);
+      right = a.a; labels = a.o.slice();
+    } else {
+      var c = clozeOf(cur);
+      wd.textContent = ''; wd.setAttribute('lang', S.target); wd.setAttribute('dir', lg.rtl ? 'rtl' : 'ltr'); wd.classList.add('cloze');
+      wd.appendChild(document.createTextNode(c.pre));
+      var gap = document.createElement('span'); gap.className = 'gap'; gap.textContent = '\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0'; wd.appendChild(gap);
+      wd.appendChild(document.createTextNode(c.post));
+      right = c.ans;
+      var cap = right.charAt(0) !== right.charAt(0).toLowerCase(), seen = {}; seen[right.toLowerCase()] = 1;
+      var pool = words().filter(function (w) { return w.id !== cur.id && w.lv === cur.lv; });
+      if (pool.length < 8) pool = words().filter(function (w) { return w.id !== cur.id; });
+      pool = shuffle(pool.slice(0, 4000));
+      for (var i = 0; i < pool.length && labels.length < 3; i++) {
+        var x = bareWord(pool[i]); if (!x || x.indexOf(' ') >= 0 && right.indexOf(' ') < 0) continue;
+        if (cap && S.target !== 'de') x = x.charAt(0).toUpperCase() + x.slice(1);
+        if (seen[x.toLowerCase()]) continue; seen[x.toLowerCase()] = 1; labels.push(x);
+      }
+      labels.push(right);
+    }
+    sub.textContent = cur.gl.join(' / '); sub.hidden = false; sub.setAttribute('dir', 'auto');
+    setTags();
+    var box = $('opts'); box.textContent = '';
+    shuffle(labels).forEach(function (l) {
+      var ok = l === right, b = document.createElement('button'); b.type = 'button'; b.className = 'opt'; b.textContent = l;
+      b.setAttribute('lang', S.target); if (ok) b.setAttribute('data-right', '1');
+      b.addEventListener('click', function () {
+        if (answered) return;
+        var all = box.querySelectorAll('.opt');
+        for (var j = 0; j < all.length; j++) { all[j].disabled = true; if (all[j].getAttribute('data-right')) all[j].classList.add('right'); }
+        if (!ok) b.classList.add('wrong');
+        if (ok && curMode === 'cloze') { gapFill(right); speak(wd.textContent, lg.tts, 0.9); } else if (ok) say(0.9, '');
+        setTimeout(function () { finish(ok ? 'ok' : 'no'); }, ok ? 700 : 1100);
+      });
+      box.appendChild(b);
+    });
+  }
+  function gapFill(t) { var g = document.querySelector('#word .gap'); if (g) { g.textContent = t; g.classList.add('filled'); } }
+
   function say(rate, variant) {
     if (!cur) return;
     var lg = byCode(S.target), tag = lg.tts, text = cur.w;
@@ -1710,6 +1812,7 @@
 
   function finish(result) {
     var pr = P(), id = cur.id, s = pr.st[id], msg;
+    if (curMode === 'cloze') { var c0 = clozeOf(cur); if (c0) gapFill(c0.ans); }
     pr.t += 1;
     if (result === 'no') {
       pr.st[id] = schedule(pr, 0);
