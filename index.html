@@ -1749,54 +1749,59 @@
   var LT = null;
   function showTest() {
     screen('ltest');
-    var all = words(), qs = [];
-    LV.forEach(function (lv) { shuffle(all.filter(function (w) { return w.lv === lv && w.gl.length; })).slice(0, 3).forEach(function (w) { qs.push(w); }); });
-    LT = { qs: qs, i: 0, right: {}, cnt: {}, known: [] };
+    LT = { n: 25, i: 0, lv: 0, run: 0, st: {}, used: {}, known: [], ok: 0 };
     $('ltCard').hidden = false; $('ltDone').hidden = true;
     ltNext();
   }
+  function ltPick() {
+    var lv = LV[LT.lv], pool = words().filter(function (w) { return w.lv === lv && w.gl.length && !LT.used[w.id]; });
+    if (!pool.length) pool = words().filter(function (w) { return w.lv === lv && w.gl.length; });
+    var q = pool[Math.floor(Math.random() * pool.length)]; LT.used[q.id] = 1; return q;
+  }
   function ltNext() {
-    var q = LT.qs[LT.i];
-    if (!q || ltStop()) { ltEnd(); return; }
-    $('ltBar').style.width = Math.round(LT.i / LT.qs.length * 100) + '%';
-    $('ltPrompt').textContent = 'Question ' + (LT.i + 1) + ' of ' + LT.qs.length + ' · ' + q.lv;
+    if (LT.i >= LT.n) { ltEnd(); return; }
+    var q = ltPick(); LT.q = q;
+    $('ltBar').style.width = Math.round(LT.i / LT.n * 100) + '%';
+    $('ltPrompt').textContent = 'Question ' + (LT.i + 1) + ' of ' + LT.n + ' · ' + q.lv;
     setWord($('ltWord'), q.w, true);
     var box = $('ltOpts'); box.textContent = '';
     var right = q.gl[0], seen = {}; seen[norm(right)] = 1;
     var pool = shuffle(words().filter(function (w) { return w.lv === q.lv && w.id !== q.id; }).slice()), picks = [];
-    for (var i = 0; i < pool.length && picks.length < 3; i++) { var k = norm(pool[i].gl[0]); if (!k || seen[k]) continue; seen[k] = 1; picks.push(pool[i].gl[0]); }
+    for (var i = 0; i < pool.length && picks.length < 4; i++) { var k = norm(pool[i].gl[0]); if (!k || seen[k]) continue; seen[k] = 1; picks.push(pool[i].gl[0]); }
     shuffle([[right, true]].concat(picks.map(function (l) { return [l, false]; }))).forEach(function (it) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'opt'; b.textContent = it[0]; b.setAttribute('lang', S.native);
+      if (it[1]) b.setAttribute('data-right', '1');
       b.addEventListener('click', function () { ltAnswer(q, it[1]); });
       box.appendChild(b);
     });
   }
-  function ltStop() {
-    var lv = LT.qs[LT.i - 1] && LT.qs[LT.i - 1].lv; if (!lv) return false;
-    var c = LT.cnt[lv] || 0, r = LT.right[lv] || 0;
-    return c === 3 && r <= 1 && LT.qs[LT.i] && LT.qs[LT.i].lv !== lv;
-  }
   function ltAnswer(q, ok) {
-    LT.cnt[q.lv] = (LT.cnt[q.lv] || 0) + 1;
-    if (ok) { LT.right[q.lv] = (LT.right[q.lv] || 0) + 1; LT.known.push(q); }
+    var k = LT.lv, st = LT.st[k] || (LT.st[k] = { c: 0, r: 0 });
+    st.c++;
+    if (ok) {
+      st.r++; LT.ok++; LT.known.push(q); LT.run++;
+      if (LT.run >= 2 && LT.lv < LV.length - 1) { LT.lv++; LT.run = 0; }
+    } else {
+      LT.run = 0; if (LT.lv > 0) LT.lv--;
+    }
     beep(ok); LT.i++; ltNext();
   }
   function ltEnd() {
-    var level = 'A0';
-    for (var i = 0; i < LV.length; i++) { var lv = LV[i]; if ((LT.right[lv] || 0) >= 2) level = LV[Math.min(i + 1, LV.length - 1)]; else break; }
-    if ((LT.right.A0 || 0) < 2) level = 'A0';
+    var best = -1;
+    for (var i = 0; i < LV.length; i++) { var st = LT.st[i]; if (st && st.c >= 3 && st.r / st.c >= 0.75) best = i; }
+    var level = LV[Math.max(0, best)];
     S.placed[S.target] = level;
     var pr = P();
-    LT.known.forEach(function (w) { if (!pr.st[w.id]) pr.st[w.id] = { s: 'done' }; });
+    LT.known.forEach(function (w) { if (LV.indexOf(w.lv) <= best && !pr.st[w.id]) pr.st[w.id] = { s: 'done' }; });
     save(); checkAch();
     $('ltBar').style.width = '100%';
     $('ltCard').hidden = true; $('ltDone').hidden = false;
     $('ltLevel').textContent = '⭐ ' + level + ' · ' + LVNAME[level];
-    $('ltInfo').textContent = 'You knew ' + LT.known.length + (LT.known.length === 1 ? ' word. It is' : ' words. They are') + ' marked as learned. We suggest starting with ' + level + '.';
+    $('ltInfo').textContent = 'Correct answers: ' + LT.ok + ' of ' + LT.n + '. We suggest starting with ' + level + '.';
     $('ltStart').textContent = 'Start ' + level;
     LT.level = level; confetti();
   }
-  $('ltSkip').addEventListener('click', function () { var q = LT.qs[LT.i]; if (q) ltAnswer(q, false); });
+  $('ltSkip').addEventListener('click', function () { if (LT && LT.q) ltAnswer(LT.q, false); });
   $('ltStart').addEventListener('click', function () { S.lvl = LT.level; S.tp = ALL; save(); showStudy(); });
   $('ltMenu').addEventListener('click', showMenu);
   $('backTest').addEventListener('click', showMenu);
