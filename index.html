@@ -478,6 +478,8 @@
   .seg.play button { color: rgba(255,255,255,0.8); font-size: 0.9375rem; padding: 10px 16px; }
   .seg.play button[aria-pressed="true"] { background: var(--yellow); color: #1B1033; }
   #voiceSel { flex: 1; min-width: 0; }
+  .acctbox input { flex: 1 1 100%; }
+  .acctbox .ghost { flex: 1 1 auto; }
   .vtip { margin: 0; flex: 1 1 100%; font-size: 0.8125rem; color: var(--muted); }
 </style>
 </head>
@@ -560,6 +562,20 @@
   <section class="pick" id="settings" hidden>
     <button type="button" class="back" id="backSet">← Back</button>
     <h2 class="q">Settings</h2>
+    <p class="label">Account</p>
+    <div class="setrow">
+      <button type="button" class="setbtn" id="acctBtn"><span id="acctT">☁️ Sign in to save progress</span><small id="acctV">Keep your progress on all your devices</small></button>
+      <div class="remrow acctbox" id="acctBox" hidden>
+        <button type="button" class="primary" id="acctGoogle">Continue with Google</button>
+        <input type="email" id="acctEmail" placeholder="Email" aria-label="Email" autocomplete="email" autocapitalize="none" spellcheck="false">
+        <input type="password" id="acctPass" placeholder="Password (6+ characters)" aria-label="Password (6+ characters)" autocomplete="current-password">
+        <button type="button" class="primary" id="acctIn">Sign in</button>
+        <button type="button" class="ghost" id="acctUp">Create account</button>
+        <button type="button" class="ghost" id="acctForgot">Forgot password?</button>
+        <p class="vtip" id="acctMsg" hidden></p>
+      </div>
+      <button type="button" class="setbtn" id="acctOut" hidden><span>Sign out</span><small id="acctWho" translate="no"></small></button>
+    </div>
     <p class="label">Style</p>
     <div class="skins" id="setSkins"></div>
     <p class="label">Daily goal</p>
@@ -1025,7 +1041,7 @@
       }
     }
   } catch (e) {}
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} cloudDirty(); }
   function $(id) { return document.getElementById(id); }
 
   function P() {
@@ -2443,7 +2459,10 @@
   $('wipeYes').addEventListener('click', function () {
     try { localStorage.removeItem(KEY); } catch (e) {}
     S = { native: '', target: '', dir: 'tn', lvl: ALL, tp: ALL, auto: false, play: 'see_cards', voice: {}, sfx: true, goal: 50, ach: {}, placed: {}, maxCombo: 0, flags: {}, skin: '', days: {}, talk: {}, prog: {}, mine: {}, star: {}, groups: {}, edit: {} };
-    location.reload();
+    if (fbUser) {
+      var done = false, go = function () { if (!done) { done = true; location.reload(); } };
+      cloudPush().then(go, go); setTimeout(go, 4000);
+    } else location.reload();
   });
   try { if (synth) synth.addEventListener('voiceschanged', function () { if (!$('settings').hidden) fillVoices(); }); } catch (e) {}
   $('voiceSel').addEventListener('change', function () {
@@ -2729,6 +2748,150 @@
   if (S.native) setUI(S.native);
   $('backNat').addEventListener('click', showNat);
   $('backLang').addEventListener('click', showPick);
+
+  /* ---------- account + cloud sync (Firebase, fb.js is loaded only when needed) ---------- */
+  var SYNCK = 'wt-sync', SY = {}, fbUser = null, pushT = 0, fbLoading = null, fbHooked = false;
+  try { SY = JSON.parse(localStorage.getItem(SYNCK)) || {}; } catch (e) { SY = {}; }
+  function sySave() { try { localStorage.setItem(SYNCK, JSON.stringify(SY)); } catch (e) {} }
+  function cloudDirty() {
+    if (!SY) return; /* save() can run before this block is set up */
+    SY.mt = Date.now(); sySave();
+    if (fbUser) { clearTimeout(pushT); pushT = setTimeout(cloudPush, 4000); setAcct(); }
+  }
+  function fbLoad() {
+    if (window.WTFB) { fbHook(window.WTFB); return Promise.resolve(window.WTFB); }
+    if (fbLoading) return fbLoading;
+    fbLoading = new Promise(function (ok, no) {
+      var sc = document.createElement('script'); sc.src = 'fb.js'; sc.async = true;
+      sc.onload = function () { if (window.WTFB) ok(window.WTFB); else { fbLoading = null; no({ code: 'load' }); } };
+      sc.onerror = function () { fbLoading = null; no({ code: 'auth/network-request-failed' }); };
+      document.head.appendChild(sc);
+    });
+    return fbLoading.then(function (f) { fbHook(f); return f; });
+  }
+  function fbHook(f) {
+    if (fbHooked) return; fbHooked = true;
+    f.redirectResult();
+    f.onUser(function (u) {
+      var was = fbUser; fbUser = u || null;
+      if (SY.pend) { delete SY.pend; sySave(); }
+      if (!u && SY.uid) { SY = { mt: SY.mt }; sySave(); }
+      setAcct();
+      if (u && (!was || was.uid !== u.uid)) cloudSync(u);
+    });
+  }
+  function cloudPush() {
+    var u = fbUser; if (!u || !window.WTFB) return Promise.resolve();
+    clearTimeout(pushT);
+    var t = Date.now();
+    return WTFB.put(u.uid, { s: JSON.stringify(S), t: t, v: 1 }).then(function () {
+      if (fbUser !== u) return;
+      SY.uid = u.uid; SY.st = t; if (!SY.mt) SY.mt = t; sySave(); setAcct();
+    }, function () {});
+  }
+  function hasProgress(x) {
+    var n = 0;
+    Object.keys(x.prog || {}).forEach(function (l) { n += Object.keys(((x.prog[l] || {}).st) || {}).length; });
+    Object.keys(x.mine || {}).forEach(function (l) { n += (x.mine[l] || []).length; });
+    return n > 0;
+  }
+  function objs(a, b) { return a && typeof a === 'object' ? a : (b && typeof b === 'object' ? b : {}); }
+  function mergeState(a, b) {
+    /* a = this phone, b = cloud. Keep the further-learned entry for every word, and everything both sides added. */
+    var m = JSON.parse(JSON.stringify(a)), rank = function (e) { return !e ? -1 : (e.s === 'done' ? 1000 : (+e.lv || 0) + 1); };
+    m.prog = objs(m.prog); Object.keys(objs(b.prog)).forEach(function (l) {
+      var bp = b.prog[l] || {}, mp = m.prog[l] || (m.prog[l] = { t: 0, st: {} });
+      mp.st = objs(mp.st); mp.t = Math.max(+mp.t || 0, +bp.t || 0);
+      Object.keys(objs(bp.st)).forEach(function (k) { if (rank(bp.st[k]) > rank(mp.st[k])) mp.st[k] = bp.st[k]; });
+    });
+    m.days = objs(m.days); Object.keys(objs(b.days)).forEach(function (k) {
+      var x = m.days[k], y = b.days[k], sc = function (d) { return d ? (d.c || 0) + (d.tk || 0) : -1; };
+      if (sc(y) > sc(x)) m.days[k] = y;
+    });
+    ['ach', 'placed', 'talk', 'flags', 'edit', 'voice'].forEach(function (k) {
+      m[k] = objs(m[k]); var y = objs(b[k]); Object.keys(y).forEach(function (q) { if (m[k][q] === undefined) m[k][q] = y[q]; });
+    });
+    m.star = objs(m.star); Object.keys(objs(b.star)).forEach(function (l) {
+      var x = m.star[l] || (m.star[l] = {}); Object.keys(objs(b.star[l])).forEach(function (q) { x[q] = 1; });
+    });
+    ['mine', 'groups'].forEach(function (k) {
+      m[k] = objs(m[k]); Object.keys(objs(b[k])).forEach(function (l) {
+        var x = m[k][l] || (m[k][l] = []);
+        (b[k][l] || []).forEach(function (it) {
+          var have = x.filter(function (z) { return z.id === it.id; })[0];
+          if (!have) x.push(it);
+          else if (k === 'groups') (it.w || []).forEach(function (id) { if ((have.w || (have.w = [])).indexOf(id) < 0) have.w.push(id); });
+        });
+      });
+    });
+    var pa = objs(m.prem), pb = objs(b.prem); if ((+pb.until || 0) > (+pa.until || 0)) m.prem = pb;
+    m.maxCombo = Math.max(+m.maxCombo || 0, +b.maxCombo || 0);
+    ['native', 'target', 'skin'].forEach(function (k) { if (!m[k] && b[k]) m[k] = b[k]; });
+    return m;
+  }
+  function cloudSync(u) {
+    WTFB.load(u.uid).then(function (d) {
+      if (fbUser !== u) return;
+      var cloud = null; try { cloud = d && d.s ? JSON.parse(d.s) : null; } catch (e) {}
+      var mine = SY.uid === u.uid, dirty = !mine || (SY.mt || 0) > (SY.st || 0);
+      if (!cloud || typeof cloud !== 'object') { cloudPush(); return; }
+      if (mine && (+d.t || 0) <= (SY.st || 0)) { if (dirty) cloudPush(); return; }
+      var next = dirty && hasProgress(S) ? mergeState(S, cloud) : cloud, merged = next !== cloud;
+      var same = JSON.stringify(next) === JSON.stringify(S);
+      try { localStorage.setItem(KEY, JSON.stringify(next)); } catch (e) {}
+      SY.uid = u.uid; SY.st = +d.t || 0; SY.mt = merged ? Date.now() : SY.st; SY.got = 1; sySave();
+      var fin = function () { if (!same) location.reload(); else setAcct(); };
+      if (merged) { S = next; cloudPush().then(fin); } else fin();
+    }, function () { setAcct(); });
+  }
+  function acctMsg(t) { var n = $('acctMsg'); n.textContent = t || ''; n.hidden = !t; }
+  function acctErr(e) {
+    var c = (e && e.code) || '';
+    if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') { acctMsg(''); return; }
+    acctMsg(c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' || c === 'auth/invalid-login-credentials' ? 'Wrong email or password.'
+      : c === 'auth/email-already-in-use' ? 'This email already has an account. Tap Sign in.'
+      : c === 'auth/weak-password' ? 'Password must be at least 6 characters.'
+      : c === 'auth/invalid-email' || c === 'auth/missing-email' ? 'Check the email address.'
+      : c === 'auth/network-request-failed' ? 'No internet connection. Try again later.'
+      : c === 'auth/unauthorized-domain' || c === 'auth/operation-not-supported-in-this-environment' ? 'Sign-in does not work on this page. Open the app from its website.'
+      : c === 'auth/too-many-requests' ? 'Too many tries. Wait a few minutes and try again.'
+      : 'Something went wrong. Try again.');
+  }
+  function setAcct() {
+    var on = !!fbUser;
+    $('acctT').textContent = on ? '☁️ Your progress is saved' : '☁️ Sign in to save progress';
+    $('acctV').textContent = on ? ((SY.mt || 0) > (SY.st || 0) ? 'Saving…' : 'Synced') : 'Keep your progress on all your devices';
+    $('acctOut').hidden = !on; $('acctWho').textContent = on ? (fbUser.email || '') : '';
+    if (on) { $('acctBox').hidden = true; acctMsg(''); }
+  }
+  function acctGo(fn) {
+    acctMsg('Signing in…');
+    fbLoad().then(fn).then(function () { if (fbUser) acctMsg(''); }, acctErr);
+  }
+  function acctCreds() {
+    var e = $('acctEmail').value.trim(), p = $('acctPass').value;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) { acctMsg('Check the email address.'); return null; }
+    if (p.length < 6) { acctMsg('Password must be at least 6 characters.'); return null; }
+    return [e, p];
+  }
+  $('acctBtn').addEventListener('click', function () {
+    if (fbUser) return;
+    var b = $('acctBox'); b.hidden = !b.hidden; if (!b.hidden) fbLoad().catch(function () {});
+  });
+  $('acctGoogle').addEventListener('click', function () { SY.pend = 1; sySave(); acctGo(function (f) { return f.google(); }); });
+  $('acctIn').addEventListener('click', function () { var c = acctCreds(); if (c) acctGo(function (f) { return f.signIn(c[0], c[1]); }); });
+  $('acctUp').addEventListener('click', function () { var c = acctCreds(); if (c) acctGo(function (f) { return f.signUp(c[0], c[1]); }); });
+  $('acctForgot').addEventListener('click', function () {
+    var e = $('acctEmail').value.trim(); if (!e) { acctMsg('Enter your email first.'); return; }
+    fbLoad().then(function (f) { return f.reset(e); }).then(function () { acctMsg('We sent you an email to reset your password.'); }, acctErr);
+  });
+  $('acctOut').addEventListener('click', function () {
+    var f = window.WTFB; if (!f) return;
+    cloudPush().then(function () { return f.out(); }).then(setAcct, setAcct);
+  });
+  document.addEventListener('visibilitychange', function () { if (document.hidden && fbUser && (SY.mt || 0) > (SY.st || 0)) cloudPush(); });
+  if (SY.uid || SY.pend) fbLoad().catch(function () {});
+  if (SY.got) { delete SY.got; sySave(); setTimeout(function () { toast('Progress loaded from your account'); }, 600); }
 
   function begin() {
     if (!S.skin) { showSkinPick(); return; }
