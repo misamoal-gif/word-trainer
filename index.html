@@ -148,6 +148,7 @@
   .tile small { color: var(--muted); font-size: 0.75rem; }
   .tile i { display: block; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; margin-top: auto; }
   .tile i span { display: block; height: 100%; background: var(--good); }
+  .pill.mine { background: #1B1033; color: var(--yellow); }
   .tile .tt { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
   .tile .pc { flex: none; background: #1B1033; color: var(--yellow); font-weight: 800; font-size: 0.8125rem; border-radius: 999px; padding: 3px 9px; line-height: 1.3; }
   .tile .pc.z { background: rgba(27,16,51,0.12); color: #5B4E72; }
@@ -1747,6 +1748,9 @@
       left.appendChild(fl); left.appendChild(names); names = left;
       var meta = document.createElement('span'); meta.className = 'meta';
       if (l.code === rec) { var pill = document.createElement('span'); pill.className = 'pill'; pill.textContent = 'Recommended'; meta.appendChild(pill); }
+      var lst = (S.prog[l.code] || {}).st || {}, ld = 0, ls = 0;
+      for (var k in lst) if (lst[k]) { ls++; if (lst[k].s === 'done') ld++; }
+      if (ls) { var mine = document.createElement('span'); mine.className = 'pill mine'; mine.textContent = '✓ ' + ld + ' learned'; meta.appendChild(mine); }
       var cnt = document.createElement('span'); cnt.textContent = DATA[l.code].length + ' words';
       meta.appendChild(cnt);
       b.appendChild(names); b.appendChild(meta);
@@ -1867,7 +1871,7 @@
     var sum = 0, done = 0;
     all.forEach(function (w) { var x = st[w.id]; if (!x) return; if (x.s === 'done') { sum += 100; done++; } else sum += PCT[stage(x)] || 0; });
     var pct = all.length ? sum / all.length : 0;
-    var shown = pct === 0 ? '0' : pct < 10 ? pct.toFixed(1) : String(Math.floor(pct));
+    var shown = pct === 0 ? '0' : pct < 0.1 ? '<0.1' : pct < 10 ? pct.toFixed(1) : String(Math.floor(pct));
     $('goalPct').textContent = shown + '%';
     $('goalRing').style.setProperty('--p', Math.max(pct, pct > 0 ? 1.5 : 0));
     $('goalRing').setAttribute('aria-label', shown + '% of ' + lg.name + ' learned');
