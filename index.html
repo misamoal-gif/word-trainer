@@ -485,6 +485,7 @@
   .seg.play button[aria-pressed="true"] { background: var(--yellow); color: #1B1033; }
   #voiceSel { flex: 1; min-width: 0; }
   .acctbox input { flex: 1 1 100%; }
+  .fbbox textarea { flex: 1 1 100%; font: 500 1rem/1.4 var(--body); padding: 10px; border-radius: 10px; border: 1.5px solid var(--line); resize: vertical; }
   .acctbox .ghost { flex: 1 1 auto; }
   .vtip { margin: 0; flex: 1 1 100%; font-size: 0.8125rem; color: var(--muted); }
 </style>
@@ -624,6 +625,12 @@
     </div>
       <p class="label">About</p>
     <div class="setrow">
+      <button type="button" class="setbtn" id="setFb"><span>💬 Send feedback</span><small>Ideas, mistakes, wrong words</small></button>
+      <div class="remrow fbbox" id="fbBox" hidden>
+        <textarea id="fbText" rows="4" maxlength="1500" placeholder="What should we fix or add?" aria-label="What should we fix or add?"></textarea>
+        <button type="button" class="primary" id="fbSend">Send</button>
+        <p class="vtip" id="fbMsg" hidden></p>
+      </div>
       <a class="setbtn" id="setPrivacy" href="privacy.html" target="_blank" rel="noopener"><span>🔒 Privacy policy</span><small>What we store</small></a>
     </div>
       <p class="label">Start over</p>
@@ -2971,6 +2978,18 @@
     if (navigator.share) { navigator.share({ title: 'Word Trainer', text: txt, url: url }).catch(function () {}); }
     else { try { navigator.clipboard.writeText(txt + ' ' + url); toast('Link copied ✓'); } catch (e) { n.textContent = url; n.hidden = false; } }
   }
+
+  /* ---------- feedback: saved to Firestore 'feedback' (create-only), read in the Firebase console ---------- */
+  function fbMsg(t) { var n = $('fbMsg'); n.textContent = t || ''; n.hidden = !t; }
+  $('setFb').addEventListener('click', function () { var b = $('fbBox'); b.hidden = !b.hidden; fbMsg(''); if (!b.hidden) { fbLoad().catch(function () {}); $('fbText').focus(); } });
+  $('fbSend').addEventListener('click', function () {
+    var m = $('fbText').value.trim(); if (m.length < 3) { $('fbText').focus(); return; }
+    var btn = $('fbSend'); btn.disabled = true; fbMsg('Sending…');
+    var data = { m: m.slice(0, 1500), t: Date.now(), nat: S.native || '', tgt: S.target || '', ui: (navigator.userAgent || '').slice(0, 200), u: fbUser ? fbUser.uid : '', e: fbUser ? (fbUser.email || '') : '' };
+    fbLoad().then(function (f) { return f.feedback(data); }).then(function () {
+      btn.disabled = false; $('fbText').value = ''; fbMsg('Thank you! We read every message. 💛');
+    }, function () { btn.disabled = false; fbMsg('Could not send. Check your connection and try again.'); });
+  });
 
   function begin() {
     if (!S.skin) { showSkinPick(); return; }
