@@ -359,9 +359,56 @@
   .week em { font-style: normal; font-size: 0.75rem; font-weight: 700; color: var(--onbg); }
   .tile .lvlb { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
   @media (prefers-reduced-motion: reduce) { .chip.mic.on { animation: none; } }
+  .card { position: relative; overflow: hidden; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .opt, .mb { font: 700 1.0625rem/1.25 var(--display); color: var(--fg); background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: 12px 10px; min-height: 64px; cursor: pointer; box-shadow: 0 4px 0 #E3C7AE; overflow-wrap: anywhere; transition: transform 0.08s; }
+  .opt:active, .mb:active { transform: translateY(2px); box-shadow: 0 2px 0 #E3C7AE; }
+  .opt.right, .mb.done { background: var(--good-bg); border-color: var(--good); color: var(--good); box-shadow: 0 4px 0 var(--good); }
+  .opt.wrong, .mb.bad { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); box-shadow: 0 4px 0 var(--bad); }
+  .opt:disabled, .mb:disabled { cursor: default; }
+  .opt:focus-visible, .mb:focus-visible { outline: 3px solid #1B1033; outline-offset: 2px; }
+  .mb { min-height: 52px; font-size: 0.9375rem; }
+  .mb.sel { border-color: #1B1033; background: #FFE6A8; }
+  .mb.done { opacity: 0.45; }
+  .mgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #mL, #mR { display: flex; flex-direction: column; gap: 8px; }
+  .match { display: flex; flex-direction: column; gap: 12px; }
+  .sub2.dark { color: var(--muted); margin: 0; }
+  .combo { position: absolute; top: 14px; right: 14px; background: #1B1033; color: #FFD23F; font: 800 0.875rem/1 var(--display); padding: 8px 12px; border-radius: 999px; animation: popin 0.3s ease; }
+  @keyframes popin { from { transform: scale(0.4); } to { transform: scale(1); } }
+  .shake { animation: shake 0.4s; }
+  @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+  .conf { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; pointer-events: none; animation: fall 1.2s ease-in forwards; }
+  @keyframes fall { to { transform: translateY(460px) rotate(600deg); opacity: 0; } }
+  .word.ear { cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { .conf { display: none; } .shake, .combo { animation: none; } }
+  #prompt { padding-right: 120px; }
+  .pic { font-size: 3.5rem; line-height: 1; margin: 0 0 -6px; }
+  .ex { background: var(--accent-soft); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .exl { margin: 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .ext { margin: 0; font: 700 1.0625rem/1.4 var(--display); color: var(--fg); }
+  .exr { margin: 0; font-size: 0.875rem; color: var(--muted); }
+  .ex .chip { background: #fff; }
+  .today { font: 800 0.8125rem/1 var(--display); background: rgba(27,16,51,0.25); color: #fff; padding: 8px 12px; border-radius: 999px; }
+  .today.done { background: var(--yellow); color: #1B1033; }
+  .toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20; background: #1B1033; color: #FFD23F; font: 800 1rem/1.3 var(--display); padding: 14px 18px; border-radius: 16px; box-shadow: 0 12px 30px rgba(27,16,51,0.4); max-width: calc(100% - 40px); text-align: center; animation: popin 0.3s ease; }
+  .ach { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .ach div { background: var(--surface); color: var(--fg); border-radius: 16px; padding: 10px 6px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; box-shadow: 0 4px 0 rgba(27,16,51,0.2); }
+  .ach div b { font-size: 1.75rem; line-height: 1; }
+  .ach div span { font-size: 0.75rem; font-weight: 600; line-height: 1.2; }
+  .ach div.off { opacity: 0.45; filter: grayscale(1); }
+  .remrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--surface); color: var(--fg); border-radius: 16px; padding: 12px 14px; }
+  .remrow input { font: 600 1rem/1 var(--body); padding: 10px; border-radius: 10px; border: 1.5px solid var(--line); }
+  .remrow .primary { flex: 1 1 100%; }
+  .testbtn { background: var(--yellow); }
+  .testbtn small { color: #4A3A1A; }
+  #ltCard { gap: 14px; }
+  #ltCard .ghost { align-self: stretch; }
+  .tile.mine { box-shadow: 0 0 0 3px var(--yellow), 0 5px 0 rgba(27,16,51,0.22); }
 </style>
 </head>
 <body>
+<div class="toast" id="toast" role="status" hidden></div>
 <main class="wrap">
   <header class="top">
     <h1>Word Trainer</h1>
@@ -406,6 +453,10 @@
     <h2 class="q">Settings</h2>
     <p class="label">Style</p>
     <div class="skins" id="setSkins"></div>
+    <p class="label">Daily goal</p>
+    <div class="setrow">
+      <button type="button" class="setbtn" id="setGoal"><span>Cards per day</span><small id="setGoalV">20</small></button>
+    </div>
     <p class="label">Languages</p>
     <div class="setrow">
       <button type="button" class="setbtn" id="setNat"><span>Native language</span><small id="setNatV"></small></button>
@@ -413,6 +464,13 @@
     </div>
     <p class="label">Sound</p>
     <div class="setrow">
+      <button type="button" class="setbtn" id="setRem"><span>Daily reminder</span><small>Add to calendar</small></button>
+      <div class="remrow" id="remRow" hidden>
+        <label for="remTime">Time</label>
+        <input type="time" id="remTime" value="19:00">
+        <button type="button" class="primary" id="remGo">Add to my calendar</button>
+      </div>
+      <button type="button" class="setbtn" id="setSfx" aria-pressed="true"><span>Game sounds</span><small id="setSfxV">On</small></button>
       <button type="button" class="setbtn" id="setAuto" aria-pressed="false"><span>Read words aloud automatically</span><small id="setAutoV">Off</small></button>
     </div>
   </section>
@@ -439,6 +497,7 @@
         <small id="goalNext"></small>
       </div>
     </div>
+    <button type="button" class="setbtn testbtn" id="btnTest"><span>🧭 Find my level</span><small id="testSmall">2-minute test</small></button>
     <button type="button" class="setbtn" id="btnReport"><span>📊 Your report</span><small id="repSmall"></small></button>
     <p class="label">Conversations</p>
     <div class="grid" id="talkList"><p class="sub2">Loading…</p></div>
@@ -464,11 +523,34 @@
     </div>
     <p class="label">Last 7 days · cards</p>
     <div class="week" id="rWeek"></div>
+    <p class="label">Achievements</p>
+    <div class="ach" id="achList"></div>
     <p class="label">All time</p>
     <div class="stats">
       <div class="stat"><b id="rDays">0</b><span>Active days</span></div>
       <div class="stat"><b id="rAll">0</b><span>Cards</span></div>
       <div class="stat"><b id="rAllMin">0</b><span>Minutes</span></div>
+    </div>
+  </section>
+
+  <section class="study" id="ltest" hidden>
+    <button type="button" class="back" id="backTest">← Menu</button>
+    <h2 class="q">Find my level</h2>
+    <div class="bar" aria-hidden="true"><span id="ltBar"></span></div>
+    <div class="card" id="ltCard">
+      <p class="prompt" id="ltPrompt"></p>
+      <p class="word" id="ltWord"></p>
+      <div class="opts" id="ltOpts"></div>
+      <button type="button" class="ghost" id="ltSkip">I don't know</button>
+    </div>
+    <div class="card" id="ltDone" hidden>
+      <p class="prompt">Your level</p>
+      <p class="word" id="ltLevel"></p>
+      <p class="sub" id="ltInfo" style="margin:0"></p>
+      <div class="row">
+        <button type="button" class="primary" id="ltStart">Start</button>
+        <button type="button" class="ghost" id="ltMenu">Menu</button>
+      </div>
     </div>
   </section>
 
@@ -519,6 +601,7 @@
   <section class="study" id="study" hidden>
     <div class="studyhead">
       <p class="now" id="now"></p>
+      <span class="today" id="todayPill"></span>
       <div class="seg" role="group" aria-label="Direction">
         <button type="button" id="dirTN" aria-pressed="true"></button>
         <button type="button" id="dirNT" aria-pressed="false"></button>
@@ -543,7 +626,15 @@
     <div class="bar" aria-hidden="true"><span id="barFill"></span></div>
 
     <div class="card" id="card">
+      <span class="combo" id="combo" hidden></span>
+      <div class="match" id="match" hidden>
+        <p class="prompt">Mini game · find the pairs</p>
+        <div class="mgrid"><div id="mL"></div><div id="mR"></div></div>
+        <p class="sub2 dark" id="mMsg"></p>
+        <div class="row" style="margin-top:0"><button type="button" class="primary" id="mDone" hidden>Continue</button></div>
+      </div>
       <p class="prompt" id="prompt"></p>
+      <div class="pic" id="pic" aria-hidden="true" hidden></div>
       <p class="word" id="word"></p>
       <p class="sub" id="sub" hidden></p>
       <div class="tags" id="tags"></div>
@@ -556,6 +647,7 @@
       </div>
 
       <div id="ask">
+        <div class="opts" id="opts" hidden></div>
         <div class="listen" id="micAskRow" hidden><button type="button" class="chip mic" id="micAns">🎤 Answer by voice</button></div>
         <form id="form" autocomplete="off">
           <input type="text" id="ans" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Your answer">
@@ -571,6 +663,12 @@
           <p class="head" id="fbHead"></p>
           <p class="ans" id="fbAns"></p>
           <p class="next" id="fbNext"></p>
+        </div>
+        <div class="ex" id="ex" hidden>
+          <p class="exl">Example</p>
+          <p class="ext" id="exT"></p>
+          <p class="exr" id="exR" hidden></p>
+          <button type="button" class="chip" id="exSay">🔊 Listen to the example</button>
         </div>
         <div class="listen" id="listenAfter">
           <button type="button" class="chip" data-speak="1" data-rate="0.9"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4.03v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg><span data-lbl="listen">Listen</span></button>
@@ -685,7 +783,7 @@
   /* Word order of the first (500-word) version, only for converting saved progress. */
   var OLD_ORDER = {"en":["hello","goodbye","please","thank you","sorry","yes","no","excuse me","good morning","good night","how are you","I","you","he","she","we","they","it","this","that","what","who","where","when","why","how","one","two","three","four","five","six","seven","eight","nine","ten","water","food","help","name","friend","good","bad","big","small","and","or","with","here","there","now","today","tomorrow","yesterday","want","have","be","go","toilet","money","man","woman","child","boy","girl","mother","father","mum","dad","brother","sister","family","house","flat","room","door","window","table","chair","bed","kitchen","bread","milk","meat","fish","fruit","apple","egg","cheese","rice","car","bus","train","street","road","school","shop","city","book","day","night","morning","evening","week","month","year","time","dog","cat","sun","rain","tree","hand","head","eye","foot","face","colour","eat","drink","sleep","work","live","come","see","know","say","speak","give","take","make","do","buy","read","write","love","like","need","open","close","walk","run","sit","stand","learn","play","wait","ask","understand","think","can","new","old","young","hot","cold","happy","tired","hungry","easy","difficult","cheap","expensive","long","short","fast","slow","nice","beautiful","very","not","also","always","never","because","but","in","on","to","from","for","many","all","more","my","your","how much","see you later","I do not understand","breakfast","lunch","dinner","vegetable","potato","sugar","salt","chicken","beer","restaurant","menu","biscuit","sweets","chips","park","garden","bank","hospital","doctor","teacher","student","office","job","shirt","trousers","shoes","jumper","leg","hair","tooth","wind","snow","weather","summer","winter","autumn","holiday","airport","ticket","station","lift","lorry","pavement","petrol","hotel","problem","question","answer","idea","story","music","film","present","television","word","number","price","cinema","queue","rubbish","start","finish","stop","try","use","find","lose","bring","send","call","travel","visit","meet","remember","forget","wash","cook","clean","pay","cost","sell","change","choose","decide","hope","feel","look","listen","watch","wear","swim","drive","arrive","leave","stay","return","busy","dirty","dangerous","free","full","empty","heavy","loud","quiet","rich","poor","safe","strong","weak","ill","sweet","warm","important","interesting","kind","often","sometimes","usually","soon","again","maybe","only","tap","cooker","wardrobe","cupboard","curtain","fridge","neighbour","centre","favourite","grey","programme","theatre","cheque","tyre","maths","mobile","football","chemist","torch","nappy","pushchair","motorway","underground","timetable","postcode","post","jewellery","pyjamas","trainers","aubergine","courgette","crisps","rubber","tin","fizzy","organise","realise","metre","litre","licence","defence","dustbin","windscreen","handbag","plaster","lawyer","experience","environment","health","education","government","information","relationship","society","traffic","accident","advice","danger","journey","meeting","opinion","reason","result","space","success","surprise","trip","agree","allow","believe","borrow","complain","discuss","enjoy","explain","improve","invite","prepare","promise","recommend","suggest","worry","angry","anxious","comfortable","convenient","crowded","dark","exciting","local","lucky","nervous","perfect","serious","though","suddenly","actually","abroad","achievement","benefit","challenge","consequence","decision","development","economy","evidence","freedom","habit","influence","improvement","knowledge","lack","effort","opportunity","pollution","pressure","priority","solution","survey","task","tax","unemployment","achieve","admit","affect","announce","apply","avoid","cancel","compare","consider","damage","depend","earn","fail","manage","notice","refuse","reduce","require","risk","suffer","support","unusual","available","severe","reliable","independent","efficient","flexible","honest","generous","shy","ordinary","necessary","rather","nowadays","whether","unless","meanwhile","fortnight","mince","anticlockwise","roundabout","accomplish","acknowledge","ambiguous","anticipate","arbitrary","comprehensive","controversial","deliberate","diminish","elaborate","enhance","reluctant","inevitable","integrity","mutual","obstacle","overcome","perspective","plausible","profound","reinforce","reputation","sceptical","subtle","sustain","thorough","tolerate","unprecedented","vulnerable","whereas","notwithstanding"],"nl":["hallo","goedemorgen","goedemiddag","goedenavond","tot ziens","tot morgen","dank je wel","alsjeblieft","sorry","ja","nee","ik","jij","hij","zij","wij","en","niet","hier","daar","wat","wie","waar","hoe","helpen","het water","het eten","een","twee","drie","vier","vijf","zes","zeven","acht","negen","tien","Hoe gaat het?","Goed, dank je.","Ik begrijp het niet.","Ik weet het niet.","nul","misschien","jullie","u","maar","of","ook","heel","veel","weinig","nog","als","dan","nu","vandaag","morgen","gisteren","altijd","nooit","wanneer","waarom","hoeveel","zijn","hebben","willen","kunnen","moeten","gaan","komen","doen","maken","zien","horen","spreken","zeggen","weten","begrijpen","eten","drinken","werken","wonen","kopen","betalen","vragen","leren","geven","nemen","het huis","de man","de vrouw","het kind","de vriend","de dag","de week","het jaar","de tijd","het brood","de koffie","de winkel","de straat","de stad","het werk","de naam","het geld","de fiets","de trein","de bus","de school","de dokter","goed","slecht","groot","klein","nieuw","oud","mooi","duur","goedkoop","ziek","open","honderd","Kunt u dat herhalen?","Een beetje langzamer, alstublieft.","Ik spreek een beetje Nederlands.","Wat betekent dat?","Geen probleem.","Smakelijk eten!","Prettige dag!","Waar is het station?","de kleur","rood","blauw","groen","geel","zwart","wit","elf","twaalf","dertien","veertien","vijftien","zestien","zeventien","achttien","negentien","twintig","dertig","duizend","de hond","de kat","de kamer","de keuken","het toilet","de deur","de tafel","de stoel","het bed","de appel","de banaan","het vlees","de kaas","de melk","het ei","de thee","lekker","de familie","de moeder","de vader","de ouders","de broer","de zus","de zoon","de dochter","het meisje","de jongen","de auto","het station","de supermarkt","het restaurant","het café","het hotel","links","rechts","rechtdoor","maandag","dinsdag","woensdag","donderdag","vrijdag","zaterdag","zondag","de maand","het uur","de minuut","de ochtend","de middag","de avond","de nacht","het weekend","koud","warm","de telefoon","de hulp","lopen","lezen","schrijven","kijken","heten","alles","niets","iets","mijn","jouw","met","voor","naar","van","in","op","bij","al","want","dus","soms","vaak","welke","wachten","denken","het weer","de zon","de regen","de buurman","moe","blij","dicht","oranje","paars","roze","bruin","grijs","donker","veertig","vijftig","zestig","zeventig","tachtig","negentig","eerste","tweede","derde","het dier","het paard","de koe","het varken","de kip","de vogel","de vis","het konijn","de muis","het schaap","de olifant","de slaapkamer","de badkamer","de woonkamer","de tuin","het raam","de muur","de vloer","de trap","de bank","de kast","de lamp","het licht","de sleutel","de koelkast","het bord","het glas","de kop","de vork","het mes","de lepel","de handdoek","de zeep","de douche","de sinaasappel","de aardbei","de tomaat","de wortel","de ui","de aardappel","de rijst","de pasta","de soep","de boter","de suiker","het zout","het sap","het bier","de wijn","de taart","de chocolade","het ontbijt","de lunch","het avondeten","het lichaam","het hoofd","het gezicht","het oog","het oor","de neus","de mond","de tand","de hand","de arm","de vinger","het been","de voet","de rug","de buik","het hart","het haar","de opa","de oma","de oom","de tante","de baby","de broek","de jas","de trui","het shirt","de jurk","de rok","de schoen","de sok","de tas","de halte","de tram","de metro","het vliegtuig","de luchthaven","het kaartje","de weg","het park","de markt","de bakkerij","de apotheek","het ziekenhuis","de bibliotheek","januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december","de lente","de zomer","de herfst","de winter","de wind","de sneeuw","de wolk","heet","de collega","het kantoor","de afspraak","de computer","de e-mail","de rekening","het adres","de pijn","de huisarts","de tandarts","gezond","slapen","rijden","fietsen","luisteren","praten","bellen","vinden","zoeken","openen","beginnen","stoppen","blijven","liggen","zitten","staan","lachen","spelen","zingen","koken","wassen","brengen","vergeten","proberen","houden van","snel","langzaam","makkelijk","moeilijk","belangrijk","zwaar","vol","leeg","schoon","lang","kort","dik","jong","rijk","leuk","iemand","iedereen","ons","zonder","over","onder","tussen","na","tegen","samen","alleen","de helft","de slang","het dak","de spiegel","de oven","de wasmachine","de pan","de citroen","de peper","de keel","de schouder","de knie","de bril","het openbaar vervoer","het verkeer","de brug","het postkantoor","de storm","de mist","de baas","de vergadering","het salaris","het contract","de post","het formulier","de koorts","de medicijnen","hoesten","het ongeluk","kiezen","sluiten","huilen","schoonmaken","betekenen","leven","dragen","halen","verstaan","onthouden","hopen","mogelijk","vies","hard","zacht","dun","arm","gek","lief","boos","bang","de verantwoordelijkheid","de ervaring","de mogelijkheid","de ontwikkeling","de overheid","de maatschappij","de beslissing","het gevolg","het onderzoek","de vergelijking","ontwikkelen","beïnvloeden","overtuigen","verwachten","bereiken","voorkomen","geleidelijk","nauwkeurig","bovendien","ondanks","de aanpak","het vooroordeel","de bijdrage","het besef","de omstandigheid","de kwestie","benadrukken","nastreven","verwaarlozen","aanvechten","doorgaans","voorlopig","kennelijk","uitgebreid","terughoudend","onmiskenbaar","doelbewust","ingrijpend"],"tr":["merhaba","teşekkürler","lütfen","evet","hayır","günaydın","iyi akşamlar","iyi geceler","hoşça kal","özür dilerim","affedersiniz","yardım","tamam","ben","sen","o","biz","siz","onlar","su","yemek","ekmek","sıfır","bir","iki","üç","dört","beş","altı","yedi","sekiz","dokuz","on","tuvalet","ne","kim","nerede","nasıl","neden","var","yok","ve","ama","çok","az","iyi","kötü","büyük","küçük","anne","baba","ev","para","bugün","yarın","şimdi","nasılsın","anlamıyorum","kaç para","gelmek","gitmek","yapmak","istemek","bilmek","görmek","vermek","almak","içmek","uyumak","okumak","yazmak","konuşmak","sevmek","oturmak","kalmak","başlamak","bitirmek","açmak","kapatmak","beklemek","çalışmak","öğrenmek","anlamak","aramak","bulmak","kullanmak","düşünmek","söylemek","sormak","olmak","adam","kadın","çocuk","kız","oğul","arkadaş","aile","kardeş","okul","öğretmen","öğrenci","kitap","kalem","masa","sandalye","kapı","pencere","oda","mutfak","yatak","araba","otobüs","tren","yol","şehir","mağaza","çay","kahve","süt","et","balık","meyve","sebze","elma","yumurta","peynir","tuz","şeker","gün","gece","sabah","akşam","hafta","ay","yıl","saat","zaman","hava","güneş","yağmur","el","göz","baş","ağız","ayak","isim","telefon","iş","yeni","eski","güzel","uzun","kısa","sıcak","soğuk","hızlı","yavaş","kolay","zor","mutlu","pahalı","ucuz","açık","kapalı","kırmızı","mavi","yeşil","sarı","siyah","beyaz","burada","orada","bu","şu","her","ile","için","gibi","veya","yirmi","yüz","bin","pazartesi","yürümek","koşmak","gülmek","ağlamak","yıkamak","pişirmek","satmak","ödemek","taşımak","getirmek","götürmek","göndermek","girmek","çıkmak","inmek","binmek","dönmek","durmak","düşmek","kaybetmek","unutmak","hatırlamak","hazırlamak","değiştirmek","yaşamak","ölmek","oynamak","izlemek","dinlemek","seçmek","denemek","kesmek","temizlemek","hastane","doktor","ilaç","diş","saç","kol","bacak","sırt","karın","kalp","gömlek","pantolon","elbise","ayakkabı","şapka","ceket","çanta","bahçe","sokak","köprü","havaalanı","istasyon","bilet","otel","deniz","nehir","dağ","orman","ağaç","çiçek","hayvan","köpek","kedi","kuş","restoran","hesap","fiyat","alışveriş","mektup","gazete","resim","müzik","film","oyun","tatil","hediye","komşu","misafir","dünya","ülke","dil","soru","cevap","sorun","fikir","hayat","renk","temiz","kirli","yorgun","aç","tok","hasta","sağlıklı","zengin","fakir","güçlü","zayıf","ağır","hafif","geniş","dar","karanlık","doğru","yanlış","önemli","farklı","aynı","hazır","meşgul","sessiz","tatlı","hemen","daha","en","hiç","bazen","her zaman","sonra","önce","yine","sadece","çünkü","eğer","altında","üstünde","içinde","yanında","otuz","ilk","yarım","salı","çarşamba","perşembe","cuma","cumartesi","pazar","sağlamak","başarmak","çözmek","toplamak","saklamak","saymak","ölçmek","katılmak","buluşmak","tanışmak","üzülmek","korkmak","şaşırmak","kızmak","özlemek","ummak","planlamak","anlatmak","açıklamak","tartışmak","önermek","cevaplamak","geçmek","ulaşmak","dolaşmak","yüzmek","uçmak","atlamak","çekmek","itmek","biriktirmek","harcamak","kiralamak","kazanmak","hissetmek","toplantı","maaş","patron","şirket","müdür","sınav","ders","üniversite","bilgisayar","haber","sağlık","ağrı","ateş","hastalık","kaza","polis","kural","hak","görev","deneyim","gelecek","geçmiş","amaç","sonuç","fark","başarı","hata","korku","sevgi","duygu","düşünce","toplum","insan","kültür","tarih","doğa","çevre","mevsim","kar","rüzgar","bulut","daire","kira","merdiven","asansör","buzdolabı","gerekli","mümkün","imkansız","özel","tehlikeli","güvenli","ücretsiz","yalnız","kalabalık","sıkıcı","ilginç","nazik","dürüst","akıllı","komik","garip","ciddi","tamamen","aslında","özellikle","neredeyse","yaklaşık","ayrıca","ancak","hatta","gerçekleştirmek","geliştirmek","sürdürmek","önlemek","başvurmak","yönetmek","desteklemek","güvenmek","paylaşmak","vazgeçmek","yaklaşmak","uzaklaşmak","belirtmek","eleştirmek","savunmak","karşılaştırmak","birleştirmek","ayırmak","iyileşmek","alışmak","bağlamak","ekonomi","hükümet","devlet","siyaset","seçim","güvenlik","özgürlük","adalet","sorumluluk","ilişki","gelişme","etki","sebep","ortam","yetenek","başvuru","sözleşme","bütçe","vergi","borç","ihtiyaç","çözüm","kanıt","yöntem","belge","gelenek","nüfus","bağımsız","gerçek","yeterli","çeşitli","benzer","zorunlu","geçici","sürekli","şüphe","ihmal","yaygın","kaçınılmaz","belirgin","öngörmek","üstlenmek","sorgulamak","çelişki","varsayım","eğilim","kavram","kısıtlamak","benimsemek","engellemek","çarpıcı","aşırı","yüzeysel","tutarlı","sürdürülebilir","belirsizlik","ayrıcalık","yükümlülük","çıkar","çaresiz","hoşgörü","titiz","gerekçe","düzenlemek","yansıtmak","değerlendirmek"],"es":["hola","adiós","gracias","por favor","sí","no","perdón","buenos días","buenas noches","yo","tú","él","ella","nosotros","ellos","usted","el agua","la comida","la ayuda","uno","dos","tres","cuatro","cinco","seis","siete","ocho","nueve","diez","la casa","el nombre","el pan","la leche","el baño","el dinero","bueno","malo","grande","pequeño","aquí","allí","qué","quién","dónde","cuándo","cuánto","cómo","por qué","mucho","poco","ser","estar","tener","querer","ir","hablar","entender","necesitar","el amigo","la persona","el hombre","la mujer","el niño","la niña","la madre","el padre","el hermano","la hermana","la familia","el hijo","la hija","el día","la noche","la mañana","la tarde","hoy","mañana","ayer","ahora","el año","el mes","la semana","la hora","el tiempo","el trabajo","la escuela","el libro","la mesa","la silla","la puerta","la ventana","la habitación","la cocina","la calle","la ciudad","el coche","el tren","el autobús","la tienda","el restaurante","la carne","el pescado","la fruta","la manzana","el huevo","el arroz","el queso","el vino","el café","el té","comer","beber","dormir","trabajar","vivir","hacer","decir","ver","venir","dar","saber","poder","llamar","comprar","abrir","cerrar","leer","escribir","caminar","esperar","pagar","mirar","escuchar","el perro","el gato","el sol","la lluvia","rojo","azul","verde","blanco","negro","nuevo","viejo","joven","feliz","caliente","frío","barato","caro","fácil","difícil","cerca","lejos","siempre","nunca","también","muy","y","o","pero","con","sin","para","en","de","porque","todo","otro","la mano","la cabeza","el ojo","la boca","el pie","el amor","la gente","la cosa","la vida","el mundo","la camisa","el pantalón","el zapato","el vestido","la ropa","el sombrero","el abrigo","la medicina","el médico","el hospital","la salud","el dolor","la enfermedad","el cuerpo","el corazón","el brazo","la pierna","la espalda","el estómago","el diente","el pelo","la cara","la nariz","la oreja","el aeropuerto","el avión","el viaje","el billete","el hotel","la maleta","el mapa","el pasaporte","la playa","la montaña","el río","el mar","el árbol","la flor","el cielo","el viento","la nieve","la nube","el verano","el invierno","la primavera","el otoño","el fin de semana","el precio","la oficina","la empresa","el jefe","el compañero","el profesor","el estudiante","la lengua","la pregunta","la respuesta","el problema","la idea","la historia","la noticia","el teléfono","el ordenador","la carta","la foto","la música","la fiesta","el juego","el deporte","el fútbol","el sueño","la verdad","el lugar","la parte","el país","la verdura","la sopa","la ensalada","el azúcar","la sal","el desayuno","la cena","el almuerzo","la cuenta","aprender","enseñar","viajar","llegar","salir","entrar","volver","llevar","traer","tomar","poner","pensar","creer","conocer","encontrar","buscar","usar","ayudar","empezar","terminar","jugar","cantar","bailar","cocinar","limpiar","lavar","pedir","preguntar","responder","sentir","gustar","olvidar","recordar","cambiar","correr","conducir","vender","costar","alto","bajo","largo","corto","rápido","lento","fuerte","cansado","enfermo","triste","ocupado","limpio","sucio","lleno","vacío","diferente","mismo","importante","libre","dulce","mejor","ya","todavía","después","antes","pronto","temprano","bien","más","menos","entre","el gobierno","la sociedad","la economía","el medio ambiente","el desarrollo","la experiencia","la oportunidad","la costumbre","el resultado","la razón","la diferencia","la relación","la decisión","la opinión","la seguridad","la libertad","el derecho","la ley","el éxito","el futuro","el pasado","el recuerdo","el sentimiento","la confianza","el miedo","la esperanza","el vecino","el pueblo","el barrio","el edificio","el alquiler","el sueldo","el contrato","el cliente","la reunión","el horario","la tarjeta","la basura","el equipaje","la frontera","la carretera","el cuchillo","el tenedor","la cuchara","el plato","el vaso","la botella","la receta","la herida","la fiebre","la tos","el resfriado","conseguir","mantener","permitir","decidir","intentar","ocurrir","parecer","resolver","mejorar","crecer","explicar","describir","discutir","recibir","enviar","ahorrar","gastar","alquilar","reservar","quejarse","preocuparse","disfrutar","compartir","aceptar","ofrecer","evitar","lograr","mudarse","despertarse","levantarse","sentarse","cómodo","peligroso","tranquilo","increíble","extraño","orgulloso","amable","antiguo","propio","público","siguiente","último","suficiente","pesado","mojado","apenas","además","incluso","el desafío","la ventaja","la desventaja","el propósito","el esfuerzo","la herramienta","el recurso","la actitud","el comportamiento","la creencia","el conflicto","la influencia","la tendencia","el valor","el límite","el impuesto","la deuda","el beneficio","la inversión","el mercado","la competencia","la entrevista","la huelga","la encuesta","el estudio","la investigación","la prueba","el rasgo","la mentira","alcanzar","superar","enfrentar","asumir","destacar","desarrollar","afectar","reflejar","sugerir","advertir","comprometerse","rechazar","apoyar","aprovechar","surgir","implicar","pertenecer","depender","influir","impedir","averiguar","suponer","ajeno","sensible","cotidiano","imprescindible","habitual","reciente","amplio","escaso","razonable","sin embargo","la incertidumbre","el prejuicio","la desigualdad","el compromiso","el cumplimiento","la soledad","el arrepentimiento","el matiz","la coherencia","el umbral","la trayectoria","el desempleo","la sospecha","el auge","el rechazo","desempeñar","fomentar","mitigar","abordar","cuestionar","vulnerar","subrayar","aferrarse","atreverse","eludir","plantear","inevitable","fiable","tenaz","efímero","ambiguo","sutil","imprevisible","arraigado"],"uk":["привіт","до побачення","дякую","будь ласка","так","ні","вибачте","добрий день","добрий ранок","добрий вечір","на добраніч","добре","я","ти","він","вона","ми","ви","вони","вода","їжа","допомога","хліб","молоко","чай","кава","один","два","три","чотири","п'ять","шість","сім","вісім","дев'ять","десять","нуль","що","хто","де","коли","чому","як","це","тут","там","мама","тато","дім","друг","гроші","туалет","не","і","але","дуже","багато","мало","сьогодні","завтра","ласкаво просимо","бути","мати","йти","робити","хотіти","могти","знати","говорити","бачити","їсти","пити","жити","любити","працювати","читати","писати","купувати","давати","брати","приходити","розуміти","думати","чекати","дивитися","слухати","спати","вчитися","питати","відповідати","відкривати","закривати","людина","чоловік","жінка","дитина","хлопчик","дівчинка","брат","сестра","син","донька","батько","батьки","сім'я","ім'я","день","ранок","вечір","місяць","рік","час","година","хвилина","місто","вулиця","дорога","школа","робота","магазин","ресторан","кімната","двері","вікно","стіл","стілець","ліжко","машина","автобус","поїзд","книга","телефон","м'ясо","риба","яблуко","цукор","рука","нога","голова","око","серце","собака","кіт","сонце","великий","маленький","новий","старий","гарний","молодий","довгий","швидкий","гарячий","холодний","білий","чорний","червоний","синій","зелений","жовтий","тепер","завжди","ніколи","вже","ще","тільки","також","більше","тому що","якщо","або","з","в","на","до","для","про","без","допомагати","починати","закінчувати","повертатися","зустрічати","телефонувати","шукати","знаходити","платити","коштувати","готувати","сидіти","стояти","їхати","ходити","бігти","грати","співати","танцювати","відпочивати","мити","носити","забувати","пам'ятати","вірити","вибирати","дозволяти","потребувати","сміятися","плакати","відвідувати","подорожувати","погода","сніг","вітер","небо","море","річка","гора","ліс","дерево","квітка","тварина","птах","корова","кінь","літак","велосипед","квиток","аеропорт","вокзал","готель","паспорт","валіза","карта","парк","лікарня","аптека","банк","музей","кіно","театр","урок","питання","відповідь","слово","мова","лист","музика","гра","подарунок","свято","сад","кухня","ключ","взуття","сорочка","сукня","одяг","зуб","спина","живіт","обличчя","волосся","хвороба","лікар","біль","картопля","сніданок","обід","вечеря","дешевий","дорогий","легкий","важкий","зайнятий","хворий","здоровий","втомлений","щасливий","сумний","голодний","добрий","злий","розумний","цікавий","важливий","правильний","різний","чистий","солодкий","смачний","високий","часто","іноді","рано","пізно","далеко","спочатку","разом","можливо","звичайно","тисяча","вибір","досвід","можливість","проблема","рішення","причина","результат","розмова","думка","мета","зустріч","подорож","відпустка","кордон","замовлення","рахунок","знижка","податок","зарплата","посада","колега","начальник","компанія","підприємство","навчання","іспит","знання","вміння","сусід","гість","країна","суспільство","закон","поліція","безпека","небезпека","здоров'я","лікування","ліки","температура","настрій","почуття","страх","радість","любов","дружба","стосунки","пам'ять","майбутнє","минуле","життя","смерть","правда","пояснювати","пропонувати","обіцяти","намагатися","вирішувати","змінювати","розповідати","відчувати","здаватися","залишатися","збиратися","турбуватися","хвилюватися","сподіватися","мріяти","погоджуватися","сперечатися","перевіряти","користуватися","відправляти","отримувати","втрачати","виграти","будувати","малювати","спізнюватися","зупинятися","впевнений","сильний","слабкий","небезпечний","необхідний","можливий","складний","простий","звичайний","особливий","справжній","сучасний","вільний","готовий","нарешті","особливо","під час","розвиток","досягнення","середовище","вплив","відповідальність","свобода","рівність","економіка","політика","уряд","вибори","суд","докази","звичка","традиція","культура","вартість","прибуток","витрати","борг","ринок","виробництво","послуга","угода","різниця","ставлення","враження","розвивати","забезпечувати","порівнювати","досягати","впливати","визнавати","заперечувати","підтримувати","уникати","запобігати","розглядати","сприймати","передбачати","дотримуватися","скаржитися","відмовлятися","значний","достатній","необхідність","ввічливість","вдячний","відомий","доступний","постійний","навмисно","принаймні","натомість","водночас","упередження","світогляд","свідомість","совість","гідність","справедливість","зобов'язання","повноваження","виклик","суперечність","припущення","наслідок","тенденція","передумова","виняток","відповідність","зловживання","втручання","поступка","здатність","усвідомлювати","приймати","підкреслювати","зумовлювати","спростовувати","виправдовувати","перешкоджати","ігнорувати","виснажливий","неоднозначний"],"fr":["bonjour","salut","au revoir","merci","s'il vous plaît","oui","non","pardon","bonsoir","bonne nuit","de rien","je","tu","il","elle","nous","vous","ils","l'eau","la nourriture","l'aide","un","deux","trois","quatre","cinq","six","sept","huit","neuf","dix","comment","où","qui","pourquoi","quand","ici","là","bien","mal","beaucoup","très","le pain","le lait","le café","le thé","la maison","l'ami","l'argent","être","avoir","aller","vouloir","excusez-moi","je ne comprends pas","les toilettes","ça va","que","et","mais","le père","la mère","le frère","la sœur","le fils","la fille","l'homme","la femme","l'enfant","la famille","le nom","le jour","la nuit","le matin","le soir","aujourd'hui","demain","hier","le temps","l'heure","la semaine","le mois","l'année","la ville","la rue","l'école","le travail","la voiture","le livre","la table","la chaise","la porte","la fenêtre","la chambre","la cuisine","manger","boire","dormir","parler","faire","aimer","venir","voir","savoir","pouvoir","donner","prendre","regarder","écouter","habiter","travailler","acheter","grand","petit","bon","mauvais","nouveau","vieux","beau","chaud","froid","content","le chat","le chien","la viande","le poisson","la pomme","le fromage","l'œuf","le vin","le fruit","le légume","le sucre","le sel","zéro","vingt","cent","mille","avec","sans","pour","dans","sur","sous","à","de","chez","maintenant","toujours","jamais","aussi","pas","plus","mon","son","notre","ce","tout","peu","combien","quel","la main","la tête","l'œil","le nez","la bouche","le pied","la couleur","rouge","bleu","vert","blanc","noir","le magasin","le prix","cher","la gare","le train","le bus","le billet","le monde","le médecin","l'hôpital","la santé","malade","la douleur","le médicament","le bras","la jambe","le cœur","les cheveux","le visage","la dent","le vêtement","la robe","le pantalon","la chemise","la chaussure","le manteau","la pluie","la neige","le vent","le soleil","l'hiver","l'été","le printemps","l'automne","la banque","le restaurant","l'hôtel","le voyage","la carte","la route","le métro","l'aéroport","la place","le parc","ouvrir","fermer","commencer","finir","attendre","chercher","trouver","demander","répondre","comprendre","apprendre","penser","croire","connaître","vivre","partir","arriver","entrer","sortir","rester","monter","courir","marcher","jouer","écrire","lire","payer","coûter","vendre","porter","appeler","aider","choisir","oublier","se lever","s'appeler","facile","difficile","long","court","haut","bas","fort","jeune","riche","pauvre","heureux","triste","fatigué","rapide","libre","seul","souvent","parfois","déjà","encore","tard","vite","ensemble","même","peut-être","assez","trop","parce que","si","donc","ou","devant","derrière","entre","après","avant","pendant","la fête","l'anniversaire","le mariage","le bureau","le salaire","la question","la réponse","le problème","l'idée","la chose","la personne","les gens","la vie","le pays","la langue","le mot","la phrase","le téléphone","l'ordinateur","l'expérience","la société","le gouvernement","l'économie","la politique","la loi","le droit","la liberté","la guerre","la paix","la culture","l'environnement","la nature","l'énergie","la technologie","la connaissance","l'éducation","l'étudiant","l'université","l'examen","l'emploi","la réunion","le projet","le résultat","la raison","la différence","le choix","la chance","le risque","le succès","l'échec","la décision","la possibilité","l'avenir","le passé","le souvenir","le rêve","la peur","la colère","la joie","décider","expliquer","utiliser","proposer","refuser","accepter","essayer","réussir","échouer","manquer","rencontrer","quitter","retourner","rappeler","s'inquiéter","profiter","éviter","empêcher","permettre","devoir","falloir","sembler","devenir","obtenir","recevoir","envoyer","partager","changer","améliorer","augmenter","diminuer","développer","comparer","discuter","raconter","remarquer","nécessaire","possible","impossible","important","dangereux","sûr","inquiet","surpris","fier","courageux","honnête","généreux","ancien","récent","étrange","différent","pourtant","cependant","surtout","soudain","ensuite","enfin","l'enjeu","le défi","la croissance","l'entrepreneur","la concurrence","le bénéfice","la dépense","la réforme","le citoyen","l'élection","la manifestation","la grève","l'inégalité","la pauvreté","la richesse","la responsabilité","l'engagement","la confiance","la méfiance","l'orgueil","le préjugé","le comportement","la tendance","l'influence","l'évolution","le phénomène","l'hypothèse","l'argument","le témoignage","la preuve","l'enquête","le soupçon","soutenir","dénoncer","aborder","souligner","prétendre","s'avérer","renoncer","hésiter","surmonter","atteindre","favoriser","entraîner","exiger","négocier","fiable","pertinent","flou","vaste","rigoureux","fragile","durable","néanmoins","désormais","davantage","auparavant","notamment","l'ambiguïté","la nuance","le paradoxe","la bienveillance","l'équité","la dérive","l'essor","le déclin","l'épanouissement","la réticence","l'aveu","la précarité","l'ampleur","atténuer","étayer","s'épanouir","cerner","déceler","bouleverser","entraver","pallier","insolite","dérisoire","probant","tenace","lucide","inéluctable","flagrant","certes","nullement"],"de":["hallo","danke","bitte","ja","nein","tschüss","guten Morgen","guten Tag","guten Abend","gute Nacht","Entschuldigung","es tut mir leid","ich","du","er","sie","wir","ihr","das Wasser","das Essen","die Hilfe","eins","zwei","drei","vier","fünf","sechs","sieben","acht","neun","zehn","der Mann","die Frau","das Kind","das Brot","der Kaffee","das Haus","gut","schlecht","groß","klein","heiß","kalt","hier","dort","wo","was","wer","wie","nicht","und","sein","haben","heißen","kommen","gehen","die Toilette","das Geld","der Name","null","essen","trinken","machen","wollen","können","müssen","sehen","sprechen","wohnen","arbeiten","lernen","kaufen","lieben","brauchen","geben","nehmen","finden","wissen","heute","morgen","gestern","jetzt","immer","sehr","auch","aber","oder","weil","mit","ohne","in","auf","für","von","zu","nach","bei","der Vater","die Mutter","der Bruder","die Schwester","der Freund","die Freundin","die Familie","der Tag","die Woche","das Jahr","die Zeit","die Stunde","die Uhr","der Morgen","der Abend","die Nacht","die Schule","die Arbeit","das Auto","der Bus","der Zug","die Straße","die Stadt","das Zimmer","die Tür","das Fenster","der Tisch","der Stuhl","das Bett","das Buch","der Apfel","die Milch","das Fleisch","der Fisch","das Ei","der Käse","das Bier","der Tee","neu","alt","jung","schön","schnell","langsam","billig","teuer","richtig","falsch","viel","wenig","müde","glücklich","rot","blau","grün","schwarz","weiß","gelb","der Hund","die Katze","der Kopf","die Hand","das Auge","zwanzig","hundert","der Mensch","das Mädchen","der Junge","der Lehrer","die Frage","die Antwort","das Wort","die Sprache","das Land","die Welt","das Wetter","die Sonne","der Regen","das Telefon","der Supermarkt","das Restaurant","das Hotel","der Garten","fahren","fliegen","laufen","schlafen","aufstehen","anfangen","aufhören","öffnen","schließen","bezahlen","kosten","bleiben","suchen","warten","spielen","lesen","schreiben","hören","fragen","antworten","denken","glauben","verstehen","vergessen","helfen","anrufen","besuchen","treffen","mögen","bringen","tragen","kochen","waschen","tanzen","singen","reisen","ankommen","einkaufen","gefallen","sagen","zeigen","leben","liegen","sitzen","stehen","die Küche","das Badezimmer","die Wohnung","das Obst","das Gemüse","die Kartoffel","der Reis","die Suppe","das Frühstück","das Mittagessen","das Abendessen","die Flasche","das Glas","das Messer","der Teller","die Tasche","der Schuh","die Hose","das Kleid","die Jacke","das Bein","der Arm","der Fuß","der Mund","die Nase","das Ohr","das Gesicht","das Haar","der Arzt","das Krankenhaus","die Medizin","der Bahnhof","der Flughafen","das Flugzeug","das Fahrrad","die Fahrkarte","die Reise","der Urlaub","der Platz","der Winter","der Sommer","der Frühling","der Herbst","der Schnee","der Wind","der Preis","das Geschäft","die Zeitung","der Brief","der Computer","das Handy","die Musik","der Film","das Spiel","der Sport","das Geschenk","krank","gesund","warm","nett","freundlich","lustig","interessant","wichtig","leicht","schwer","einfach","voll","hungrig","durstig","dann","noch","schon","nur","vielleicht","oft","manchmal","nie","wieder","mehr","wann","warum","wenn","dass","unter","über","vor","hinter","neben","zwischen","kein","man","erklären","erzählen","entscheiden","versuchen","verlieren","gewinnen","wählen","benutzen","passieren","werfen","fallen","ziehen","verkaufen","bestellen","mieten","schicken","bekommen","einladen","feiern","heiraten","lachen","weinen","träumen","hoffen","meinen","planen","vorbereiten","wechseln","ändern","reparieren","putzen","sparen","leihen","vermissen","bauen","wachsen","erreichen","verpassen","übersetzen","studieren","folgen","abholen","die Gesundheit","die Erkältung","das Fieber","der Schmerz","die Apotheke","der Termin","die Rechnung","die Bank","das Gehalt","der Beruf","die Firma","das Büro","der Chef","der Kollege","der Kunde","die Erfahrung","die Ausbildung","die Prüfung","die Universität","die Meinung","der Grund","das Problem","die Lösung","der Unterschied","die Idee","der Plan","das Ergebnis","die Information","die Nachricht","das Gespräch","der Gedanke","die Möglichkeit","die Hochzeit","der Geburtstag","die Verspätung","das Gepäck","die Grenze","der Nachbar","die Natur","der Wald","der Berg","der See","das Meer","der Fluss","das Tier","die Blume","der Baum","sicher","gefährlich","ruhig","frei","ehrlich","ähnlich","wahrscheinlich","plötzlich","obwohl","damit","deshalb","trotzdem","während","außerdem","die Entwicklung","die Beziehung","die Verantwortung","die Aufgabe","der Vorschlag","die Bedingung","die Wirtschaft","die Gesellschaft","die Regierung","das Gesetz","die Umwelt","der Einfluss","die Voraussetzung","die Entscheidung","der Zusammenhang","die Behörde","der Antrag","die Bewerbung","der Vertrag","die Steuer","das Einkommen","die Versicherung","die Gelegenheit","der Verkehr","die Veranstaltung","das Angebot","der Erfolg","das Risiko","der Fortschritt","die Zukunft","die Vergangenheit","beeinflussen","entwickeln","verbessern","vermeiden","behaupten","bedeuten","beschreiben","verursachen","zustimmen","ablehnen","annehmen","erlauben","verbieten","beweisen","vergleichen","überzeugen","unterstützen","erwarten","verhandeln","vorschlagen","berücksichtigen","betreffen","wesentlich","ausreichend","erheblich","üblich","notwendig","zuverlässig","selbstständig","tatsächlich","die Nachhaltigkeit","die Herausforderung","das Bewusstsein","die Auseinandersetzung","die Errungenschaft","das Ausmaß","der Widerspruch","die Ungleichheit","die Abhängigkeit","der Wohlstand","der Grundsatz","die Rücksicht","bewältigen","hinterfragen","voraussetzen","beitragen","verdeutlichen","einschränken","umsetzen","anstreben","veranlassen","ausgleichen","gewährleisten","gegenwärtig","beträchtlich","zwangsläufig","ausdrücklich","hartnäckig","fragwürdig","vorläufig"],"pt":["olá","tchau","sim","não","obrigado","por favor","desculpe","bom dia","boa noite","boa tarde","de nada","com licença","eu","você","ele","ela","nós","eles","um","dois","três","quatro","cinco","seis","sete","oito","nove","dez","a água","a comida","a ajuda","o pão","o leite","a casa","o banheiro","o dinheiro","aqui","onde","quem","como","quanto","bom","ruim","grande","pequeno","querer","ter","ser","estar","ir","comer","beber","falar","entender","precisar","o nome","o amigo","hoje","amanhã","muito","a mãe","o pai","o filho","a filha","o irmão","a irmã","a família","o homem","a mulher","a criança","o menino","a menina","o carro","o ônibus","o trem","a rua","a cidade","a escola","o trabalho","a loja","o mercado","o restaurante","o hotel","o aeroporto","o café","o chá","o arroz","o feijão","a carne","o frango","o peixe","a fruta","a maçã","o ovo","a sopa","o queijo","o sal","o açúcar","a mesa","a cadeira","a cama","a porta","a janela","a cozinha","o quarto","o livro","o telefone","a chave","o dia","a noite","a manhã","a semana","o mês","o ano","a hora","o tempo","vermelho","azul","verde","branco","preto","novo","velho","bonito","quente","frio","feliz","triste","fazer","dar","ver","vir","dizer","gostar","trabalhar","morar","comprar","abrir","pagar","ler","escrever","dormir","andar","pegar","e","mas","ou","com","sem","para","em","de","que","porque","também","já","ainda","sempre","nunca","agora","depois","antes","onze","doze","vinte","cem","mil","primeiro","tudo bem","prazer","até logo","bem","mal","mais","menos","pouco","outro","o lugar","a coisa","a cabeça","o olho","a boca","o nariz","a orelha","a mão","o braço","a perna","o pé","o corpo","o cabelo","o rosto","o coração","a barriga","a roupa","a camisa","a calça","o sapato","o vestido","o casaco","a bolsa","a chuva","o sol","o vento","a neve","a nuvem","o calor","o clima","o banco","o hospital","o parque","a praia","a praça","a igreja","o prédio","o jardim","a sala","a viagem","o passaporte","a passagem","o mapa","a mala","o táxi","o avião","o barco","a bicicleta","a estação","o café da manhã","o almoço","o jantar","a cerveja","o vinho","o suco","a salada","o bolo","a batata","o tomate","a cebola","o prato","o copo","a faca","o garfo","a colher","o minuto","o fim de semana","o verão","o inverno","o outono","a primavera","chegar","sair","entrar","voltar","esperar","procurar","encontrar","ajudar","perguntar","responder","pensar","saber","conhecer","usar","levar","trazer","começar","terminar","viver","cozinhar","lavar","jogar","cantar","viajar","ligar","ficar","deixar","passar","correr","fácil","difícil","rápido","lento","caro","barato","cansado","doente","forte","fraco","limpo","sujo","aberto","fechado","longo","curto","alto","baixo","jovem","rico","pobre","cheio","perto","longe","sobre","entre","até","desde","durante","cedo","logo","quase","o governo","a empresa","o emprego","o salário","a reunião","o cliente","o chefe","o colega","a saúde","o médico","o remédio","a dor","a febre","a consulta","a notícia","a história","a pergunta","a resposta","o problema","a solução","a ideia","a razão","a experiência","a diferença","o exemplo","a verdade","a vida","a morte","o amor","a vontade","o medo","a alegria","a lembrança","o sonho","a escolha","o preço","a conta","o desconto","a compra","a festa","o presente","o vizinho","o país","a língua","a natureza","a estrada","o trânsito","a fila","o horário","o prazo","o resultado","a opinião","a mudança","o futuro","o passado","lembrar","esquecer","decidir","escolher","aceitar","recusar","mudar","crescer","perder","ganhar","tentar","conseguir","preferir","explicar","descrever","contar","visitar","convidar","receber","enviar","cuidar","sentir","acontecer","parar","mostrar","escutar","olhar","chamar","importante","necessário","possível","impossível","diferente","igual","seguro","perigoso","tranquilo","ocupado","livre","surpreso","preocupado","nervoso","gentil","sério","engraçado","estranho","simples","famoso","normalmente","provavelmente","infelizmente","felizmente","apenas","enquanto","porém","então","portanto","o desenvolvimento","a sociedade","a economia","o direito","a responsabilidade","a liberdade","a segurança","a pesquisa","a política","a influência","a vantagem","a desvantagem","o objetivo","o esforço","a confiança","a dúvida","o desafio","a oportunidade","o comportamento","a relação","a tendência","a crise","o acordo","a lei","o imposto","a dívida","o benefício","a habilidade","a atitude","o costume","a tradição","o prejuízo","conquistar","enfrentar","evitar","alcançar","realizar","desenvolver","aproveitar","reconhecer","impedir","permitir","proibir","melhorar","piorar","ameaçar","investir","comparar","concordar","discutir","apoiar","superar","mencionar","reclamar","exigir","raro","amplo","sensível","eficaz","justo","injusto","honesto","flexível","a consciência","o preconceito","a desigualdade","a sustentabilidade","o paradoxo","a ambiguidade","a perspectiva","o pressuposto","a autonomia","a vulnerabilidade","o discurso","a hipótese","o dilema","o vínculo","a iniciativa","ressaltar","fomentar","almejar","atenuar","aprimorar","desencadear","ponderar","contestar","reivindicar","abrangente","efêmero","inevitável","sutil","plausível"],"it":["ciao","buongiorno","buonasera","arrivederci","grazie","prego","per favore","scusi","sì","no","io","tu","lui","lei","noi","voi","loro","uno","due","tre","quattro","cinque","sei","sette","otto","nove","dieci","l'acqua","il cibo","l'aiuto","il pane","il caffè","il latte","la casa","il bagno","l'uomo","la donna","il bambino","l'amico","il nome","essere","avere","volere","andare","mangiare","bere","capire","parlare","come","dove","quando","perché","che cosa","chi","quanto","bene","male","molto","oggi","domani","qui","e","ma","o","non","con","senza","di","a","in","su","per","da","se","questo","quello","mio","tuo","nostro","sempre","mai","ancora","già","adesso","dopo","prima","presto","tardi","poco","più","meno","anche","solo","il giorno","la notte","la mattina","la sera","il tempo","l'anno","il mese","la settimana","l'ora","la famiglia","la madre","il padre","il fratello","la sorella","il figlio","la figlia","il marito","la moglie","la persona","la città","la strada","la scuola","il lavoro","il negozio","il ristorante","la stanza","la porta","la finestra","il tavolo","la sedia","il letto","la cucina","la mano","la testa","l'occhio","la macchina","il treno","l'autobus","il libro","il telefono","i soldi","la carne","il pesce","la frutta","la mela","il vino","la birra","il cane","il gatto","il sole","la pioggia","fare","dire","vedere","sapere","potere","dovere","venire","dare","prendere","trovare","abitare","lavorare","comprare","amare","piacere","chiamare","leggere","scrivere","dormire","aprire","grande","piccolo","nuovo","vecchio","buono","bello","brutto","caldo","freddo","rosso","bianco","nero","chiudere","aspettare","blu","verde","giallo","il vestito","la camicia","i pantaloni","la scarpa","il cappotto","la borsa","il cappello","la giacca","il medico","l'ospedale","la farmacia","la gamba","il braccio","il piede","la bocca","il naso","l'orecchio","i capelli","il viso","il dente","l'albergo","la valigia","il biglietto","l'aeroporto","la stazione","l'aereo","il viaggio","la vacanza","il mare","la montagna","il fiume","l'albero","il fiore","il cielo","la neve","l'estate","l'inverno","la primavera","l'autunno","il compleanno","la festa","il regalo","la musica","il film","la partita","lo sport","la lettera","il computer","la domanda","la risposta","il problema","l'idea","la storia","la vita","il mondo","il paese","la gente","il ragazzo","la ragazza","il supermercato","il formaggio","la pasta","il riso","la verdura","l'insalata","la zuppa","lo zucchero","il sale","il bicchiere","il piatto","la colazione","il pranzo","la cena","aiutare","portare","ricordare","dimenticare","credere","correre","camminare","viaggiare","nuotare","ridere","piangere","entrare","uscire","salire","scendere","incontrare","rispondere","chiedere","imparare","cominciare","finire","cambiare","lungo","corto","pesante","leggero","forte","veloce","lento","vicino","lontano","pieno","vuoto","pulito","sporco","ricco","povero","caro","economico","importante","diverso","pronto","libero","malato","gentile","simpatico","spesso","forse","davvero","insieme","fuori","dentro","sotto","sopra","subito","però","quindi","mentre","troppo","qualcosa","niente","qualcuno","la medicina","il dolore","la febbre","il vento","la nuvola","il giornale","il vicino","il cliente","il capo","l'ufficio","l'azienda","lo stipendio","il mercato","il coltello","la forchetta","il cucchiaio","sperare","cantare","ballare","spiegare","scegliere","vendere","costare","lavare","pulire","l'esperienza","la società","il governo","la legge","la scelta","il rischio","l'opportunità","la decisione","la differenza","l'esempio","il motivo","il risultato","il progetto","la riunione","il colloquio","la carriera","la fiducia","la paura","la speranza","il sogno","la libertà","la pace","la guerra","l'ambiente","l'inquinamento","la salute","la malattia","l'incidente","il traffico","il quartiere","l'appartamento","l'affitto","il giardino","la pagina","la notizia","l'informazione","la lingua","la parola","la frase","l'errore","l'esame","l'università","la ricerca","la cultura","la tradizione","l'incontro","l'appuntamento","il rapporto","la responsabilità","decidere","riuscire","succedere","sembrare","mancare","preferire","permettere","costruire","raccontare","discutere","accettare","rifiutare","offrire","ottenere","raggiungere","risolvere","provare","evitare","dimostrare","partecipare","organizzare","controllare","sorridere","preoccupare","nervoso","preoccupato","orgoglioso","pigro","onesto","timido","curioso","stupido","intelligente","tranquillo","sicuro","necessario","possibile","lo sviluppo","l'economia","l'impresa","la crescita","la ricchezza","la povertà","la disoccupazione","il sindacato","l'imposta","il bilancio","il debito","il prestito","l'assicurazione","il contratto","la concorrenza","l'obiettivo","la strategia","la conseguenza","la possibilità","la condizione","la situazione","la questione","la ragione","il giudizio","il pregiudizio","la coscienza","il comportamento","il carattere","l'abitudine","lo sforzo","il vantaggio","lo svantaggio","l'ostacolo","il confine","la cittadinanza","l'immigrato","la sicurezza","la tecnologia","l'invenzione","sostenere","dichiarare","approfittare","affrontare","superare","sviluppare","influenzare","verificare","realizzare","rimproverare","trascurare","sopportare","sfruttare","l'incertezza","l'ambiguità","la contraddizione","il compromesso","la consapevolezza","la prospettiva","il fenomeno","l'ipotesi","la premessa","la tendenza","il dilemma","l'equilibrio","la disuguaglianza","la sostenibilità","la rivendicazione","la rassegnazione","l'ostinazione","l'indole","sottolineare","alleviare","eludere","intraprendere","compiere","smentire","contraddire","inevitabile","sfuggente","inquietante","ineguale"],"pl":["cześć","dzień dobry","do widzenia","dobranoc","dziękuję","proszę","przepraszam","tak","nie","ja","ty","on","ona","my","wy","oni","jeden","dwa","trzy","cztery","pięć","sześć","siedem","osiem","dziewięć","dziesięć","woda","jedzenie","pomoc","chleb","mleko","kawa","herbata","dom","tutaj","tam","dobry","zły","duży","mały","co","kto","gdzie","kiedy","dlaczego","jak","ile","mama","tata","imię","nie rozumiem","mówić","być","mieć","chcieć","lubić","dziś","jutro","pieniądze","toaleta","wczoraj","dobrze","źle","bardzo","dużo","mało","i","ale","albo","bo","z","w","na","do","dla","bez","to","ten","mój","twój","nasz","rodzina","brat","siostra","syn","córka","dziecko","mąż","żona","przyjaciel","mężczyzna","kobieta","nauczyciel","lekarz","szkoła","praca","miasto","ulica","sklep","samochód","autobus","pociąg","książka","telefon","stół","krzesło","drzwi","okno","pokój","kuchnia","łóżko","jabłko","mięso","ryba","ser","jajko","cukier","sól","wino","obiad","śniadanie","jeść","pić","iść","jechać","robić","widzieć","słyszeć","wiedzieć","mieszkać","pracować","kupować","czytać","pisać","dawać","kochać","czekać","otwierać","pytać","rok","miesiąc","tydzień","dzień","godzina","noc","rano","wieczór","teraz","zawsze","nigdy","nowy","stary","młody","piękny","zimny","gorący","szybki","drogi","tani","pies","kot","czerwony","niebieski","zielony","biały","czarny","sto","dwadzieścia","pięćdziesiąt","już","jeszcze","też","tylko","wszystko","nic","razem","blisko","daleko","dziewczyna","chłopiec","ręka","noga","głowa","oko","ucho","nos","usta","ząb","serce","twarz","włosy","ubranie","spodnie","buty","pogoda","deszcz","śnieg","słońce","lato","zima","wiosna","jesień","weekend","święto","cena","restauracja","stacja","lotnisko","bilet","hotel","mapa","podróż","wakacje","biuro","firma","szef","kolega","szpital","apteka","lekarstwo","choroba","ból","zdrowie","szczęśliwy","smutny","zmęczony","głodny","chory","zdrowy","ciężki","lekki","łatwy","trudny","długi","krótki","pełny","pusty","czysty","brudny","wysoki","niski","ciepły","ważny","ciekawy","spać","wstawać","myć","gotować","grać","biegać","chodzić","jeździć","płacić","szukać","znajdować","zapominać","pamiętać","rozumieć","uczyć się","myśleć","rozmawiać","dzwonić","pomagać","potrzebować","móc","musieć","umieć","zaczynać","kończyć","wracać","przychodzić","wychodzić","wchodzić","siedzieć","śmiać się","bać się","dostawać","spotykać","często","rzadko","czasem","wcześnie","późno","przed","po","za","pod","nad","między","obok","wszyscy","każdy","inny","tysiąc","pierwszy","kolor","muzyka","film","park","ogród","drzewo","kwiat","morze","rzeka","góra","las","łazienka","talerz","butelka","torba","klucz","komputer","gazeta","list","zdjęcie","prezent","urodziny","brzuch","plecy","palec","koszula","sukienka","kurtka","czapka","wiatr","chmura","targ","rachunek","kelner","walizka","wesoły","cichy","głośny","śpiewać","tańczyć","latać","płakać","wysyłać","zapraszać","odpoczywać","zaraz","ściana","lodówka","łyżka","widelec","nóż","szklanka","wybierać","decydować","próbować","zamawiać","sprzedawać","naprawiać","zmieniać","używać","spóźniać się","zgadzać się","martwić się","wierzyć","czuć","prawo","historia","wiadomość","spotkanie","zwierzę","ptak","wypadek","policja","nadzieja","złość","radość","głos","pomysł","problem","rozwiązanie","powód","różnica","możliwość","szansa","cel","plan","wynik","przykład","sposób","część","początek","koniec","mądry","leniwy","nudny","dziwny","prawdziwy","możliwy","samotny","bogaty","biedny","niebezpieczny","główny","cały","różny","gotowy","zajęty","prawie","naprawdę","może","niestety","nagle","wreszcie","właśnie","oczywiście","chociaż","ponieważ","jeśli","żeby","jednak","więc","dlatego","wynajmować","oszczędzać","marzyć","tęsknić","rząd","kultura","społeczeństwo","doświadczenie","umowa","pensja","zawód","kariera","klient","środowisko","zanieczyszczenie","energia","burza","pożar","niebezpieczeństwo","uczucie","strach","wstyd","charakter","wygląd","granica","wolność","uprzejmy","odważny","konieczny","ostrożny","prywatny","własny","podobny","osiągać","rozwijać","zapewniać","przekonywać","odmawiać","unikać","zauważać","porównywać","wspierać","zdobywać","rozważać","podejmować","wpływ","rozwój","gospodarka","dochód","podatek","kredyt","inwestycja","konkurencja","odpowiedzialność","sprzeczność","przeszkoda","korzyść","zagrożenie","tożsamość","zachowanie","wymagający","skuteczny","wystarczający","istotny","oczywisty","zależny","dostępny","dosłownie","zwłaszcza","jednocześnie","ewentualnie","mimo że","wyzwanie","zjawisko","założenie","dążenie","uprzedzenie","zobowiązanie","nieuchronny","niejednoznaczny","rzetelny","zawiły","przejrzysty","zrównoważony","powściągliwy","nieodłączny","wątpliwość","poświęcenie","przewaga","ograniczenie","wskaźnik","uwarunkowanie","podważać","zaniedbywać","egzekwować","wyłaniać się","wywierać","uwzględniać","dopuszczać","nasilać się","rozstrzygać","przemilczać"],"zh":["你好","谢谢","不客气","再见","对不起","请","是","不","好","我","你","他","她","我们","你们","他们","一","二","三","四","五","六","七","八","九","十","水","吃","喝","帮助","钱","这","那","什么","谁","哪里","多少","早上好","晚安","没关系","请问","好的","爱","家","米饭","茶","厕所","朋友","名字","叫","有","没有","要","想","不知道","我不懂","零","一百","欢迎","医生","人","爸爸","妈妈","儿子","女儿","哥哥","姐姐","弟弟","妹妹","孩子","男人","女人","老师","学生","学校","今天","明天","昨天","现在","年","月","天","星期","小时","点","分钟","早上","晚上","中午","大","小","多","少","新","老","好吃","高兴","热","冷","漂亮","累","忙","对","很","太","也","都","和","但是","因为","所以","在","去","来","看","听","说","读","写","买","卖","做","学习","工作","睡觉","坐","开","走","住","喜欢","知道","会","能","可以","苹果","面条","肉","鱼","鸡蛋","牛奶","菜","水果","咖啡","商店","饭店","医院","房子","门","桌子","椅子","床","车","出租车","火车","飞机","手机","电脑","书","天气","雨","猫","狗","衣服","头","手","眼睛","上","下","前面","后面","怎么","为什么","几","个","这里","那里","还","再","爷爷","奶奶","丈夫","妻子","邻居","同事","同学","经理","警察","司机","早饭","午饭","晚饭","饿","渴","饱","糖","盐","面包","蛋糕","啤酒","果汁","鸡肉","牛肉","猪肉","蔬菜","香蕉","西瓜","厨房","卧室","客厅","窗户","灯","冰箱","沙发","洗澡","洗","头发","脸","嘴","耳朵","鼻子","腿","脚","身体","病","药","感冒","发烧","疼","裤子","鞋","帽子","裙子","穿","春天","夏天","秋天","冬天","风","雪","云","太阳","月亮","周末","生日","假期","地铁","公共汽车","自行车","机场","车站","路","桥","公园","银行","邮局","超市","城市","旅行","票","护照","地图","便宜","贵","快","慢","远","近","长","短","高","矮","胖","瘦","容易","难","干净","脏","安静","一起","已经","经常","总是","非常","可能","马上","告诉","问","回答","等","找","给","送","带","玩","唱歌","跳舞","游泳","跑步","打电话","起床","上班","觉得","希望","考试","问题","教室","作业","颜色","红","白","黑","蓝","绿","黄","旁边","中间","左边","右边","如果","或者","还是","比","一点儿","一些","新闻","电影","音乐","照片","电视","房间","机会","经验","经历","影响","决定","打算","准备","参加","邀请","检查","注意","小心","安全","环境","污染","社会","文化","历史","故事","办法","原因","结果","一定","其实","突然","终于","一直","开始","结束","继续","改变","发现","成功","失败","努力","习惯","同意","参观","比赛","锻炼","减肥","保护","提高","增加","减少","部分","完全","当然","肯定","办公室","公司","会议","老板","工资","面试","申请","经济","网站","网络","邮件","信息","目的","理由","关心","照顾","感谢","道歉","原谅","相信","行李","酒店","预订","导游","景色","地方","礼物","节日","结婚","空气","温度","聪明","勇敢","诚实","礼貌","自由","满意","合适","普通","需要","允许","禁止","关于","虽然","不过","然后","重要","简单","复杂","危险","方便","健康","担心","生气","尊重","责任","性格","态度","意见","想法","观点","讨论","解释","解决","困难","压力","竞争","政府","法律","科学","技术","发展","资源","能源","气候","地球","事故","实现","避免","控制","承认","拒绝","争论","怀疑","批评","鼓励","适应","吸引","积极","消极","丰富","严重","明显","实际","稳定","利用","关系","作用","条件","市场","投资","产品","合同","传统","现代","教育","社区","性别","信任","成长","促进","具备","体现","涉及","维护","反映","强调","贡献","趋势","概念","本质","偏见","挑战","机遇","优势","缺陷","谨慎","坚持","妥协","倡导","弥补","忽视","干预","制约","蕴含","谦虚","繁荣","危机","衡量","复苏","冲突"],"ar":["مَرْحَباً","شُكْراً","نَعَم","لا","مِنْ فَضْلِكَ","عَفْواً","مَعَ السَّلامَة","صَباحُ الخَيْر","مَساءُ الخَيْر","آسِف","أَنا","أَنْتَ","هُوَ","هِيَ","نَحْنُ","هُمْ","هَذا","هُنا","هُناك","ماء","طَعام","مُساعَدَة","واحِد","اِثْنان","ثَلاثَة","أَرْبَعَة","خَمْسَة","سِتَّة","سَبْعَة","ثَمانِيَة","تِسْعَة","عَشَرَة","صِفْر","ماذا","مَن","أَيْنَ","لِماذا","كَيْفَ","كَم","اِسْم","بَيْت","أَب","أُمّ","صَديق","يَوْم","لَيْلَة","جَيِّد","سَيِّئ","كَبير","صَغير","جِدّاً","كَثير","قَليل","أَحَبَّ","أَرادَ","أَكَلَ","شَرِبَ","ذَهَبَ","جاءَ","سَلام","كِتاب","قَلَم","طاوِلَة","كُرْسِيّ","باب","نافِذَة","غُرْفَة","مَدْرَسَة","مُعَلِّم","طالِب","وَلَد","بِنْت","رَجُل","اِمْرَأَة","طِفْل","أَخ","أُخْت","اِبْن","عائِلَة","خُبْز","حَليب","لَحْم","سَمَك","تُفّاح","قَهْوَة","شاي","سَيّارَة","مَدينَة","شارِع","سُوق","مَطْعَم","عَمَل","مال","وَقْت","سَنَة","شَهْر","أُسْبوع","ساعَة","صَباح","مَساء","يَد","رَأْس","عَيْن","أُذُن","فَم","قَلْب","شَمْس","قَمَر","مَطَر","جَوّ","أَحْمَر","أَزْرَق","أَخْضَر","أَبْيَض","أَسْوَد","جَديد","قَديم","حارّ","بارِد","سَهْل","صَعْب","جَميل","طَويل","قَصير","سَريع","بَطيء","سَعيد","كَتَبَ","قَرَأَ","فَعَلَ","قالَ","رَأَى","سَمِعَ","عَرَفَ","فَهِمَ","تَكَلَّمَ","نامَ","جَلَسَ","وَقَفَ","أَخَذَ","أَعْطَى","دَخَلَ","خَرَجَ","عَمِلَ","سَكَنَ","لَعِبَ","اِشْتَرَى","باعَ","فَتَحَ","أَغْلَقَ","وَجَدَ","دَرَسَ","سَأَلَ","في","مِنْ","إِلَى","عَلَى","مَعَ","و","أَوْ","لَكِنْ","اليَوْم","غَداً","أَمْس","الآن","دائِماً","كُلّ","ذلِكَ","لَيْسَ","كانَ","جَدّ","جَدَّة","عَمّ","خال","زَوْج","زَوْجَة","جار","طَبيب","مُهَنْدِس","شُرْطِيّ","عامِل","مَطار","قِطار","حافِلَة","طائِرَة","تَذْكَرَة","حَقيبَة","فُنْدُق","سَفَر","خَريطَة","مُسْتَشْفَى","صَيْدَلِيَّة","دَواء","صِحَّة","أَلَم","بَنْك","مَكْتَب","هاتِف","رِسالَة","صورَة","مَطْبَخ","حَمّام","سَرير","حَديقَة","جِدار","مِفْتاح","مَلابِس","قَميص","حِذاء","بَيْض","أَرُزّ","جُبْن","فاكِهَة","مَوْز","بُرْتُقال","سُكَّر","مِلْح","عَصير","فُطور","غَداء","عَشاء","صَيْف","شِتاء","رَبيع","خَريف","ثَلْج","رِيح","سَماء","بَحْر","جَبَل","شَجَرَة","زَهْرَة","حَيَوان","كَلْب","قِطَّة","طائِر","حِصان","لُغَة","كَلِمَة","سُؤال","جَواب","مُشْكِلَة","فِكْرَة","حَياة","عالَم","بَلَد","غَنِيّ","فَقير","قَريب","بَعيد","مَشْغول","تَعْبان","مَريض","جائِع","عَطْشان","حَزين","غاضِب","مُهِمّ","مُمْكِن","صَحيح","نَظيف","وَسِخ","رَخيص","غالٍ","ثَقيل","خَفيف","ساعَدَ","اِحْتاجَ","اِنْتَظَرَ","سافَرَ","وَصَلَ","رَجَعَ","مَشَى","رَكِبَ","طَبَخَ","غَسَلَ","لَبِسَ","نَظَرَ","اِتَّصَلَ","أَجابَ","بَدَأَ","اِنْتَهَى","تَعَلَّمَ","عَلَّمَ","فَكَّرَ","نَسِيَ","تَذَكَّرَ","دَفَعَ","ضَحِكَ","بَكَى","زارَ","اِسْتَيْقَظَ","سَبَحَ","غَنَّى","عاشَ","ماتَ","عِشْرون","مِئَة","أَلْف","أَوَّل","حُكومَة","قانون","اِقْتِصاد","شَرِكَة","سِعْر","راتِب","وَظيفَة","اِجْتِماع","تَجْرِبَة","فُرْصَة","نَتيجَة","سَبَب","هَدَف","خُطَّة","مَوْضوع","مَعْلومَة","خَبَر","جَريدَة","تِلِفِزْيون","حاسوب","بَرْنامَج","مَوْقِع","ثَقافَة","تاريخ","تَعْليم","جامِعَة","اِمْتِحان","دَرْس","مُسْتَقْبَل","ماضٍ","ذِكْرَى","حُلْم","أَمَل","خَوْف","حُبّ","سَعادَة","حُرِّيَّة","حَرْب","مُجْتَمَع","شَعْب","دَوْلَة","طَريق","رِحْلَة","سِياحَة","مَتْحَف","مَكْتَبَة","رِياضَة","فَريق","مُباراة","مُوسيقَى","فَنّ","ضَيْف","مُدير","مُوَظَّف","قَرَّرَ","حاوَلَ","نَجَحَ","فَشِلَ","ظَنَّ","شَعَرَ","اِخْتارَ","اِسْتَعْمَلَ","اِنْتَقَلَ","تَغَيَّرَ","قابَلَ","شَرَحَ","ناقَشَ","وَعَدَ","طَلَبَ","أَرْسَلَ","اِسْتَلَمَ","حَضَرَ","غابَ","رَبِحَ","خَسِرَ","تَزَوَّجَ","تَمَنَّى","اِعْتَقَدَ","حَمَلَ","رَفَعَ","وَضَعَ","تَرَكَ","بَقِيَ","سَقَطَ","كَسَرَ","بَنَى","مَشْهور","خاصّ","عامّ","حَقيقِيّ","مُخْتَلِف","مُناسِب","ضَرورِيّ","خَطير","آمِن","حُرّ","وَحيد","واضِح","عَميق","واسِع","ضَيِّق","قَوِيّ","ضَعيف","ذَكِيّ","رُبَّما","مَسْؤولِيَّة","حَقّ","واجِب","عَلاقَة","تَأْثير","تَطَوُّر","تَغْيير","نَجاح","فَشَل","خِبْرَة","مَهارَة","قُدْرَة","ثِقَة","ضَغْط","خَيال","واقِع","حَقيقَة","رَأْي","اِخْتِلاف","مُقارَنَة","بيئَة","طاقَة","مُنَظَّمَة","اِتِّفاق","سِياسَة","مُواطِن","مَصْلَحَة","ظاهِرَة","عادَة","تَقْليد","مَعْنَى","حَقَّقَ","طَوَّرَ","أَثَّرَ","اِعْتَمَدَ","تَجَنَّبَ","اِقْتَرَحَ","اِعْتَرَفَ","رَفَضَ","وافَقَ","قارَنَ","اِحْتَرَمَ","شارَكَ","اِسْتَطاعَ","حَدَثَ","اِنْتَشَرَ","حَصَلَ","عَبَّرَ","أَكَّدَ","لاحَظَ","كافٍ","مُمَيَّز","مُسْتَقِلّ","مُتَأَخِّر","مُبَكِّر","غَريب","رَسْمِيّ","شَخْصِيّ","اِجْتِماعِيّ","عَمَلِيّ","عَدالَة","سِيادَة","هَوِيَّة","تَحَدٍّ","إِنْجاز","أَزْمَة","مَنْهَج","نَظَرِيَّة","فَلْسَفَة","ضَمير","كَرامَة","تَسامُح","غُموض","نُفوذ","تَناقُض","اِسْتِقْرار","أَدْرَكَ","اِسْتَنْتَجَ","تَجاوَزَ","اِسْتَوْعَبَ","فَرَضَ","اِنْعَكَسَ","تَرَدَّدَ","أَصَرَّ","جَوْهَرِيّ","هامِشِيّ","مُعَقَّد","مُحايِد","شامِل","حاسِم"],"hu":["szia","jó napot","jó reggelt","jó estét","jó éjszakát","viszontlátásra","köszönöm","kérem","bocsánat","igen","nem","én","te","ő","mi","ti","ők","víz","étel","segítség","egy","kettő","három","négy","öt","hat","hét","nyolc","kilenc","tíz","nulla","kenyér","tej","kávé","tea","ház","ember","férfi","nő","gyerek","jó","rossz","nagy","kicsi","itt","ott","ki","hol","mikor","miért","hogyan","nem tudom","nem értem","hogy vagy","rendben","nagyon","és","ez","az","ma","van","megy","eszik","iszik","jön","csinál","lát","hall","tud","akar","szeret","kér","ad","vesz","mond","él","lakik","dolgozik","tanul","olvas","ír","beszél","ért","kell","hív","néz","vár","nyit","alszik","anya","apa","testvér","barát","család","név","nap","idő","év","hónap","óra","holnap","tegnap","reggel","este","éjszaka","város","utca","iskola","autó","busz","vonat","pénz","bolt","könyv","asztal","szék","ajtó","ablak","szoba","kutya","macska","alma","hús","hal","sör","bor","tojás","sajt","cukor","só","étterem","munka","kéz","fej","szem","láb","fül","száj","orr","új","régi","szép","fiatal","öreg","magas","olcsó","drága","meleg","hideg","gyors","lassú","boldog","fáradt","éhes","beteg","könnyű","nehéz","most","mindig","soha","még","már","is","de","vagy","hogy","mert","ha","sok","kevés","minden","semmi","hány","mennyi","piros","kék","zöld","sárga","fehér","fekete","kezd","segít","fizet","főz","tanít","utazik","sétál","fut","ül","áll","nevet","sír","játszik","kérdez","válaszol","keres","talál","hoz","visz","kap","küld","mos","takarít","pihen","gondol","emlékszik","felejt","tetszik","vezet","zár","reggeli","ebéd","vacsora","leves","rizs","burgonya","zöldség","gyümölcs","csirke","narancs","torta","konyha","fürdőszoba","ágy","kert","lakás","épület","kulcs","telefon","számítógép","levél","újság","kép","ruha","cipő","kabát","nadrág","kalap","táska","pénztárca","jegy","repülő","repülőtér","állomás","hotel","út","hely","föld","tenger","hegy","folyó","fa","virág","eső","hó","szél","nyár","tél","tavasz","ősz","hétvége","ünnep","orvos","kórház","gyógyszer","fájdalom","fog","haj","arc","hát","gyomor","szív","tanár","diák","főnök","vendég","szomszéd","fiú","lány","feleség","férj","nagymama","nagypapa","felnőtt","kérdés","válasz","probléma","szó","nyelv","szám","kedves","okos","erős","gyenge","vidám","szomorú","csendes","hangos","tiszta","piszkos","üres","tele","olyan","másik","egész","húsz","száz","ezer","talán","általában","megérkezik","elindul","visszajön","elveszít","megismer","elmagyaráz","dönt","választ","próbál","használ","változik","javít","épít","költ","spórol","tervez","remél","fél","örül","haragszik","meghív","találkozik","megold","mutat","hasonlít","tart","tölt","hiányzik","állás","fizetés","cég","iroda","értekezlet","találkozó","ügy","lehetőség","tapasztalat","tudás","vizsga","egyetem","lecke","hír","történet","film","zene","sport","játék","szabadság","nyaralás","szállás","poggyász","útlevél","határ","térkép","forgalom","baleset","rendőr","törvény","biztonság","egészség","betegség","láz","megfázás","vér","csont","bőr","érzés","félelem","öröm","szerelem","remény","vélemény","ötlet","ok","cél","eredmény","különbség","példa","rész","vég","kezdet","szint","méret","súly","hőmérséklet","környezet","természet","állat","madár","felhő","vihar","fontos","lehetséges","szükséges","biztos","különböző","egyszerű","veszélyes","nyugodt","gazdag","szegény","hirtelen","végre","néha","gyakran","szinte","együtt","elér","elhatároz","befolyásol","fejleszt","támogat","elfogad","elutasít","összehasonlít","megvitat","bizonyít","előfordul","szenved","igyekszik","számít","törekszik","hozzájárul","megállapít","elkerül","kormány","társadalom","gazdaság","adó","hitel","vállalkozás","verseny","fejlődés","változás","hatás","következmény","körülmény","feltétel","kötelesség","felelősség","döntés","kutatás","tudomány","oktatás","nevelés","kultúra","hagyomány","vallás","sajtó","szabály","jog","érdek","igény","forrás","lakosság","elégedett","nyilvánvaló","hatalmas","jelentős","pontos","megfelelő","hasznos","felelős","független","nemzetközi","valószínűleg","természetesen","legalább","főleg","megvalósít","fenntart","érvel","feltételez","hangsúlyoz","tükröz","megkövetel","tagad","elhanyagol","kiküszöböl","érv","előítélet","szemlélet","jelenség","összefüggés","tendencia","hozzáállás","előny","hátrány","korlát","egyensúly","bizonytalan","elkerülhetetlen","ellentmondásos","átlagos","kivételes","nélkülözhetetlen","ugyanakkor","mindazonáltal"]};
   var SKINS = [['sunset', 'Sunset', '#FF5A2C'], ['ocean', 'Ocean', '#1F6FEB'], ['forest', 'Forest', '#138A55'], ['berry', 'Berry', '#C02FA6'], ['lagoon', 'Lagoon', '#0B8F9C'], ['night', 'Night', '#2A1656']];
-  var S = { native: '', target: '', dir: 'tn', lvl: ALL, tp: ALL, auto: false, skin: '', days: {}, talk: {}, prog: {} };
+  var S = { native: '', target: '', dir: 'tn', lvl: ALL, tp: ALL, auto: false, sfx: true, goal: 20, ach: {}, placed: {}, maxCombo: 0, flags: {}, skin: '', days: {}, talk: {}, prog: {} };
   try {
     var saved = localStorage.getItem(KEY);
     if (saved) {
@@ -697,6 +795,10 @@
         S.lvl = p.lvl || ALL;
         S.tp = p.tp || ALL;
         S.auto = !!p.auto;
+        S.sfx = p.sfx !== false;
+        S.goal = [10, 20, 30, 50].indexOf(p.goal) >= 0 ? p.goal : 20;
+        ['ach', 'placed', 'flags'].forEach(function (k) { S[k] = (p[k] && typeof p[k] === 'object') ? p[k] : {}; });
+        S.maxCombo = +p.maxCombo || 0;
         S.days = (p.days && typeof p.days === 'object') ? p.days : {};
         S.talk = (p.talk && typeof p.talk === 'object') ? p.talk : {};
         S.skin = SKINS.some(function (k) { return k[0] === p.skin; }) ? p.skin : '';
@@ -735,7 +837,7 @@
         var base = g.replace(/\s*\([^)]*\)/g, '').trim();
         [g, base, base.replace(/^(to|the|a|an) /i, '')].forEach(function (v) { if (v && acc.indexOf(v) < 0) acc.push(v); });
       });
-      out.push({ id: r[0], w: r[0], lv: r[1], gl: gl, acc: acc, ro: r[4] || '', alt: r[5] || '', tp: String(r[7] || 'other').split(',') });
+      out.push({ id: r[0], w: r[0], en: S.target === 'en' ? r[0] : String(r[2] || '').split(';')[0], lv: r[1], gl: gl, acc: acc, ro: r[4] || '', alt: r[5] || '', tp: String(r[7] || 'other').split(',') });
     });
     cache = { key: key, list: out };
     return out;
@@ -779,7 +881,7 @@
     var a = norm(raw);
     if (!a) return null;
     var cands, forms;
-    if (S.dir === 'tn') {
+    if (curDir === 'tn') {
       cands = w.acc.map(norm);
       forms = [a];
     } else {
@@ -791,11 +893,11 @@
     for (i = 0; i < cands.length; i++) for (j = 0; j < forms.length; j++) {
       if (forms[j] === cands[i]) return 'ok';
     }
-    var arabic = S.target === 'ar' && S.dir === 'nt';
+    var arabic = S.target === 'ar' && curDir === 'nt';
     for (i = 0; i < cands.length; i++) for (j = 0; j < forms.length; j++) {
       c = loose(cands[i]); f = loose(forms[j]);
       if (!c) continue;
-      if (f === c) { if (arabic || (S.dir === 'nt' && w.ro && norm(w.ro) === cands[i])) return 'ok'; near = true; continue; }
+      if (f === c) { if (arabic || (curDir === 'nt' && w.ro && norm(w.ro) === cands[i])) return 'ok'; near = true; continue; }
       if (lev(f, c) <= tolFor(c)) near = true;
     }
     return near ? 'near' : 'no';
@@ -929,6 +1031,257 @@
     return best;
   }
 
+  /* ---------- interface language (runtime translation of English UI text) ---------- */
+  var UI = null, UIP = [], uiCode = 'en';
+  function compileUI(dict) {
+    UIP = [];
+    Object.keys(dict).forEach(function (k) {
+      if (k.indexOf('{') < 0) return;
+      var idx = [], src = k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(\d)\}/g, function (m, d) { idx.push(+d); return '(.+?)'; });
+      try { UIP.push({ re: new RegExp('^' + src.replace(/\\\{|\\\}/g, '') + '$'), idx: idx, out: dict[k], lit: k.replace(/\{\d\}/g, '').length }); } catch (e) {}
+    });
+    UIP.sort(function (a, b) { return b.lit - a.lit; });
+  }
+  function trCore(v) {
+    if (!UI || !v) return v;
+    if (UI[v] !== undefined) return UI[v];
+    for (var i = 0; i < UIP.length; i++) {
+      var m = v.match(UIP[i].re); if (!m) continue;
+      var parts = {}; UIP[i].idx.forEach(function (d, j) { var g = m[j + 1]; parts[d] = UI[g] !== undefined ? UI[g] : trCore(g); });
+      return UIP[i].out.replace(/\{(\d)\}/g, function (x, d) { return parts[d] !== undefined ? parts[d] : x; });
+    }
+    var pre = /^([^A-Za-z]+\s)([A-Za-z][\s\S]*)$/.exec(v);
+    if (pre && UI[pre[2]] !== undefined) return pre[1] + UI[pre[2]];
+    return v;
+  }
+  function tr(v) { var m = /^(\s*)([\s\S]*?)(\s*)$/.exec(v); return m[1] + trCore(m[2]) + m[3]; }
+  function skipEl(el) {
+    if (!el || el.closest('script,style,textarea,[translate="no"]')) return true;
+    var l = el.closest('[lang]');
+    return !!(l && l !== document.documentElement && S.target && l.getAttribute('lang') === S.target);
+  }
+  function trText(n) {
+    var cur0 = n.nodeValue, en = (n.__tr !== undefined && cur0 === n.__tr) ? n.__en : cur0;
+    if (!/[A-Za-z]/.test(en) || skipEl(n.parentElement)) { n.__en = en; n.__tr = en; if (cur0 !== en) n.nodeValue = en; return; }
+    var t = UI ? tr(en) : en;
+    n.__en = en; n.__tr = t;
+    if (t !== cur0) n.nodeValue = t;
+  }
+  function trAttr(el, a) {
+    var v = el.getAttribute(a); if (v == null) return;
+    el.__ena = el.__ena || {}; el.__tra = el.__tra || {};
+    var en = (el.__tra[a] !== undefined && v === el.__tra[a]) ? el.__ena[a] : v;
+    var t = (UI && !skipEl(el)) ? tr(en) : en;
+    el.__ena[a] = en; el.__tra[a] = t;
+    if (t !== v) el.setAttribute(a, t);
+  }
+  function trTree(root) {
+    if (root.nodeType === 3) { trText(root); return; }
+    if (root.nodeType !== 1) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n;
+    while ((n = w.nextNode())) trText(n);
+    ['placeholder', 'aria-label'].forEach(function (a) {
+      if (root.hasAttribute && root.hasAttribute(a)) trAttr(root, a);
+      var els = root.querySelectorAll('[' + a + ']'); for (var i = 0; i < els.length; i++) trAttr(els[i], a);
+    });
+  }
+  try {
+    new MutationObserver(function (ms) {
+      ms.forEach(function (m) {
+        if (m.type === 'characterData') trText(m.target);
+        else if (m.type === 'attributes') trAttr(m.target, m.attributeName);
+        else for (var i = 0; i < m.addedNodes.length; i++) trTree(m.addedNodes[i]);
+      });
+    }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'aria-label'] });
+  } catch (e) {}
+  var uiCache = {};
+  function setUI(code) {
+    if (!code || code === 'en') { uiCode = 'en'; UI = null; UIP = []; trTree(document.body); return; }
+    if (uiCache[code]) { uiCode = code; UI = uiCache[code]; compileUI(UI); trTree(document.body); return; }
+    fetch('i18n/' + code + '.json').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+      uiCache[code] = j; if (S.native !== code) return; uiCode = code; UI = j; compileUI(j); trTree(document.body);
+    }).catch(function () {});
+  }
+
+  /* ---------- pictures, examples ---------- */
+  var EMO = {"cat": "🐱", "dog": "🐶", "horse": "🐴", "cow": "🐮", "pig": "🐷", "sheep": "🐑", "goat": "🐐", "chicken": "🐔", "duck": "🦆", "bird": "🐦", "fish": "🐟", "mouse": "🐭", "rabbit": "🐰", "bear": "🐻", "lion": "🦁", "tiger": "🐯", "elephant": "🐘", "monkey": "🐒", "snake": "🐍", "frog": "🐸", "bee": "🐝", "butterfly": "🦋", "spider": "🕷️", "wolf": "🐺", "fox": "🦊", "giraffe": "🦒", "zebra": "🦓", "camel": "🐫", "turtle": "🐢", "shark": "🦈", "whale": "🐋", "dolphin": "🐬", "owl": "🦉", "penguin": "🐧", "insect": "🐛", "animal": "🐾", "pet": "🐾", "apple": "🍎", "banana": "🍌", "orange": "🍊", "lemon": "🍋", "grape": "🍇", "grapes": "🍇", "strawberry": "🍓", "cherry": "🍒", "pear": "🍐", "peach": "🍑", "pineapple": "🍍", "watermelon": "🍉", "melon": "🍈", "tomato": "🍅", "potato": "🥔", "carrot": "🥕", "onion": "🧅", "garlic": "🧄", "corn": "🌽", "cucumber": "🥒", "mushroom": "🍄", "pepper": "🌶️", "fruit": "🍎", "vegetable": "🥦", "vegetables": "🥦", "bread": "🍞", "cheese": "🧀", "egg": "🥚", "meat": "🥩", "rice": "🍚", "soup": "🍲", "pizza": "🍕", "cake": "🍰", "chocolate": "🍫", "sugar": "🍬", "salt": "🧂", "butter": "🧈", "milk": "🥛", "water": "💧", "coffee": "☕", "tea": "🍵", "juice": "🧃", "beer": "🍺", "wine": "🍷", "ice cream": "🍦", "sandwich": "🥪", "salad": "🥗", "pasta": "🍝", "sausage": "🌭", "honey": "🍯", "food": "🍽️", "breakfast": "🍳", "lunch": "🥪", "dinner": "🍽️", "house": "🏠", "home": "🏠", "door": "🚪", "window": "🪟", "bed": "🛏️", "chair": "🪑", "table": "🪑", "sofa": "🛋️", "key": "🔑", "kitchen": "🍳", "bathroom": "🛁", "toilet": "🚽", "shower": "🚿", "bath": "🛁", "soap": "🧼", "towel": "🧺", "toothbrush": "🪥", "mirror": "🪞", "lamp": "💡", "light": "💡", "clock": "🕰️", "watch": "⌚", "phone": "📱", "telephone": "☎️", "mobile phone": "📱", "computer": "💻", "laptop": "💻", "television": "📺", "tv": "📺", "camera": "📷", "book": "📖", "pen": "🖊️", "pencil": "✏️", "paper": "📄", "letter": "✉️", "newspaper": "📰", "bag": "👜", "school": "🏫", "teacher": "🧑‍🏫", "student": "🧑‍🎓", "doctor": "🧑‍⚕️", "hospital": "🏥", "police": "👮", "car": "🚗", "bus": "🚌", "train": "🚆", "plane": "✈️", "airplane": "✈️", "airport": "✈️", "bicycle": "🚲", "bike": "🚲", "boat": "⛵", "ship": "🚢", "taxi": "🚕", "truck": "🚚", "motorbike": "🏍️", "road": "🛣️", "street": "🛣️", "bridge": "🌉", "station": "🚉", "ticket": "🎫", "map": "🗺️", "city": "🏙️", "town": "🏘️", "village": "🏡", "shop": "🏪", "store": "🏪", "market": "🛒", "bank": "🏦", "hotel": "🏨", "restaurant": "🍽️", "church": "⛪", "park": "🏞️", "beach": "🏖️", "sea": "🌊", "river": "🏞️", "lake": "🏞️", "mountain": "⛰️", "forest": "🌲", "tree": "🌳", "flower": "🌸", "grass": "🌿", "leaf": "🍃", "sun": "☀️", "moon": "🌙", "star": "⭐", "sky": "🌌", "cloud": "☁️", "rain": "🌧️", "snow": "❄️", "wind": "💨", "fire": "🔥", "ice": "🧊", "storm": "⛈️", "rainbow": "🌈", "weather": "🌦️", "hot": "🔥", "cold": "🥶", "summer": "☀️", "winter": "❄️", "spring": "🌷", "autumn": "🍂", "fall": "🍂", "money": "💰", "heart": "❤️", "love": "❤️", "happy": "😊", "sad": "😢", "angry": "😠", "tired": "😴", "hungry": "😋", "sick": "🤒", "ill": "🤒", "afraid": "😨", "laugh": "😂", "cry": "😢", "smile": "😊", "sleep": "😴", "eat": "🍽️", "drink": "🥤", "run": "🏃", "swim": "🏊", "read": "📖", "write": "✍️", "sing": "🎤", "dance": "💃", "music": "🎵", "song": "🎵", "guitar": "🎸", "piano": "🎹", "film": "🎬", "movie": "🎬", "photo": "📷", "game": "🎮", "ball": "⚽", "football": "⚽", "soccer": "⚽", "basketball": "🏀", "tennis": "🎾", "sport": "🏅", "gift": "🎁", "present": "🎁", "party": "🎉", "birthday": "🎂", "baby": "👶", "child": "🧒", "boy": "👦", "girl": "👧", "man": "👨", "woman": "👩", "family": "👪", "mother": "👩", "father": "👨", "friend": "🧑‍🤝‍🧑", "head": "🙂", "eye": "👁️", "ear": "👂", "nose": "👃", "mouth": "👄", "tooth": "🦷", "hand": "✋", "foot": "🦶", "leg": "🦵", "arm": "💪", "hair": "💇", "face": "🙂", "shirt": "👕", "t-shirt": "👕", "dress": "👗", "shoe": "👟", "shoes": "👟", "hat": "🎩", "coat": "🧥", "jacket": "🧥", "trousers": "👖", "jeans": "👖", "sock": "🧦", "glasses": "👓", "umbrella": "☂️", "ring": "💍", "red": "🟥", "blue": "🟦", "green": "🟩", "yellow": "🟨", "black": "⬛", "white": "⬜", "brown": "🟫", "purple": "🟪", "one": "1️⃣", "two": "2️⃣", "three": "3️⃣", "four": "4️⃣", "five": "5️⃣", "six": "6️⃣", "seven": "7️⃣", "eight": "8️⃣", "nine": "9️⃣", "ten": "🔟", "zero": "0️⃣", "hello": "👋", "goodbye": "👋", "bye": "👋", "thank you": "🙏", "thanks": "🙏", "please": "🙏", "yes": "👍", "no": "👎", "ok": "👌", "time": "⏰", "day": "🌞", "night": "🌙", "morning": "🌅", "evening": "🌆", "week": "📅", "month": "📅", "year": "📅", "calendar": "📅", "holiday": "🏖️", "work": "💼", "job": "💼", "office": "🏢", "world": "🌍", "country": "🗺️", "earth": "🌍", "question": "❓", "idea": "💡"};
+  function emoFor(w) { var k = String(w.en || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/^(to|the|a|an) /, '').trim(); return EMO[k] || ''; }
+  var EX = {};
+  function loadEx(code) {
+    if (EX[code]) return;
+    EX[code] = {};
+    fetch('ex/' + code + '.json').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { EX[code] = j; }).catch(function () { delete EX[code]; });
+  }
+  function exFor(w) { var m = EX[S.target] || {}, v = m[w.w]; if (!v) return null; return typeof v === 'string' ? [v, ''] : v; }
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.hidden = false;
+    clearTimeout(toast.tm); toast.tm = setTimeout(function () { t.hidden = true; }, 2600);
+  }
+  /* ---------- daily goal ---------- */
+  function todayCards() { var d = S.days[dayKey()]; return d ? (d.c || 0) + (d.tk || 0) : 0; }
+  function goalCheck() {
+    var d = S.days[dayKey()]; if (!d) return;
+    var n = (d.c || 0) + (d.tk || 0);
+    var pill = $('todayPill'); pill.textContent = '🎯 ' + Math.min(n, S.goal) + '/' + S.goal; pill.classList.toggle('done', n >= S.goal);
+    if (n >= S.goal && !d.g) { d.g = 1; S.flags.goal = 1; save(); setTimeout(function () { toast('🎯 Daily goal reached! See you tomorrow 🔥'); confetti(); }, 700); }
+  }
+  /* ---------- achievements ---------- */
+  function learnedTotal() { var n = 0; Object.keys(S.prog).forEach(function (l) { var st = (S.prog[l] || {}).st || {}; for (var k in st) if (st[k] && st[k].s === 'done') n++; }); return n; }
+  function langsStarted() { return Object.keys(S.prog).filter(function (l) { var st = (S.prog[l] || {}).st || {}; for (var k in st) if (st[k] && st[k].s === 'done') return true; return false; }).length; }
+  function talksDone() { return Object.keys(S.talk).length; }
+  function maxDay(f) { var m = 0; Object.keys(S.days).forEach(function (k) { var v = f(S.days[k]); if (v > m) m = v; }); return m; }
+  var ACH = [
+    ['first', '🌱', 'First word', function () { return learnedTotal() >= 1; }],
+    ['w10', '📗', '10 words', function () { return learnedTotal() >= 10; }],
+    ['w50', '📘', '50 words', function () { return learnedTotal() >= 50; }],
+    ['w100', '📙', '100 words', function () { return learnedTotal() >= 100; }],
+    ['w500', '📚', '500 words', function () { return learnedTotal() >= 500; }],
+    ['w1000', '🏆', '1000 words', function () { return learnedTotal() >= 1000; }],
+    ['s3', '🔥', '3 days in a row', function () { return bestStreak() >= 3; }],
+    ['s7', '🔥', '7 days in a row', function () { return bestStreak() >= 7; }],
+    ['s30', '🌋', '30 days in a row', function () { return bestStreak() >= 30; }],
+    ['goal', '🎯', 'Daily goal', function () { return !!S.flags.goal; }],
+    ['c10', '⚡', '10 right in a row', function () { return S.maxCombo >= 10; }],
+    ['c25', '💥', '25 right in a row', function () { return S.maxCombo >= 25; }],
+    ['day100', '💯', '100 cards in a day', function () { return maxDay(function (d) { return d.c || 0; }) >= 100; }],
+    ['perfect', '🌟', 'Perfect pairs', function () { return !!S.flags.perfect; }],
+    ['voice', '🎤', 'First words spoken', function () { return maxDay(function (d) { return d.tk || 0; }) >= 1; }],
+    ['talk1', '💬', 'First conversation', function () { return talksDone() >= 1; }],
+    ['talk5', '🗣️', '5 conversations', function () { return talksDone() >= 5; }],
+    ['test', '🧭', 'Level test', function () { return Object.keys(S.placed).some(function (k) { return S.placed[k] && S.placed[k] !== 'offered'; }); }],
+    ['lang2', '🌐', 'Two languages', function () { return langsStarted() >= 2; }]
+  ];
+  function checkAch() {
+    var got = [];
+    ACH.forEach(function (a) { if (!S.ach[a[0]]) { var ok = false; try { ok = a[3](); } catch (e) {} if (ok) { S.ach[a[0]] = dayKey(); got.push(a); } } });
+    if (got.length) { save(); setTimeout(function () { toast('🏅 New achievement: ' + got[0][1] + ' ' + got[0][2]); }, 900); }
+  }
+  function renderAch() {
+    var box = $('achList'); box.textContent = '';
+    ACH.forEach(function (a) {
+      var d = document.createElement('div'); if (!S.ach[a[0]]) d.className = 'off';
+      var b = document.createElement('b'); b.textContent = S.ach[a[0]] ? a[1] : '🔒';
+      var sp = document.createElement('span'); sp.textContent = a[2];
+      d.appendChild(b); d.appendChild(sp); box.appendChild(d);
+    });
+  }
+
+  /* ---------- game modes ---------- */
+  var curMode = 'type', curDir = 'tn', combo = 0, sinceMatch = 0, actx = null;
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function pickMode(w) {
+    var i = LV.indexOf(w.lv), r = Math.random();
+    if (i <= 1) { var o = ['mc_tn', 'mc_nt']; if (canSpeak) o.push('mc_ear'); return o[Math.floor(r * o.length)]; }
+    if (i <= 3) return r < 0.25 ? 'mc_tn' : (r < 0.5 ? 'mc_nt' : 'type');
+    return (canSpeak && r < 0.3) ? 'ear_type' : 'type';
+  }
+  function beep(ok) {
+    if (!S.sfx) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      var t = actx.currentTime, notes = ok ? [660, 990] : [196, 165];
+      notes.forEach(function (f, i) {
+        var o = actx.createOscillator(), g = actx.createGain(), st = t + i * 0.11;
+        o.type = ok ? 'sine' : 'triangle'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, st); g.gain.exponentialRampToValueAtTime(ok ? 0.18 : 0.12, st + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, st + 0.2);
+        o.connect(g); g.connect(actx.destination); o.start(st); o.stop(st + 0.22);
+      });
+    } catch (e) {}
+  }
+  function confetti() {
+    var c = $('card'), cols = ['#FFD23F', '#FF5A2C', '#12A15F', '#1F6FEB', '#C02FA6', '#1B1033'];
+    for (var i = 0; i < 16; i++) {
+      var d = document.createElement('i'); d.className = 'conf';
+      d.style.left = Math.round(Math.random() * 100) + '%'; d.style.background = cols[i % cols.length];
+      d.style.animationDelay = (Math.random() * 0.25) + 's';
+      c.appendChild(d);
+      setTimeout(function (x) { return function () { x.remove(); }; }(d), 1700);
+    }
+  }
+  function shake(el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+  function fx(ok) {
+    combo = ok ? combo + 1 : 0;
+    if (combo > S.maxCombo) S.maxCombo = combo;
+    var cb = $('combo');
+    if (combo >= 2) { cb.textContent = '🔥 ' + combo + ' in a row'; cb.hidden = false; cb.style.animation = 'none'; void cb.offsetWidth; cb.style.animation = ''; }
+    else cb.hidden = true;
+    beep(ok);
+    if (ok && (combo === 3 || combo === 5 || combo % 10 === 0)) confetti();
+    if (!ok) shake($('card'));
+  }
+  function optLabel(w) { return curMode === 'mc_tn' ? w.gl[0] : w.w; }
+  function buildOpts() {
+    var box = $('opts'); box.textContent = '';
+    var right = optLabel(cur), seen = {}; seen[norm(right)] = 1;
+    var pool = words().filter(function (w) { return w.id !== cur.id; });
+    var same = pool.filter(function (w) { return w.lv === cur.lv; });
+    var src = shuffle((same.length >= 8 ? same : pool).slice(0, 4000)), picks = [];
+    for (var i = 0; i < src.length && picks.length < 3; i++) { var l = optLabel(src[i]), k = norm(l); if (!k || seen[k]) continue; seen[k] = 1; picks.push(l); }
+    var items = shuffle([[right, true]].concat(picks.map(function (l) { return [l, false]; })));
+    items.forEach(function (it) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'opt'; b.textContent = it[0];
+      b.setAttribute('lang', curMode === 'mc_tn' ? S.native : S.target);
+      if (it[1]) b.setAttribute('data-right', '1');
+      b.addEventListener('click', function () {
+        if (answered) return;
+        var all = box.querySelectorAll('.opt');
+        for (var j = 0; j < all.length; j++) { all[j].disabled = true; if (all[j].getAttribute('data-right')) all[j].classList.add('right'); }
+        if (!it[1]) b.classList.add('wrong');
+        if (curMode !== 'mc_tn' && it[1]) say(0.9, '');
+        setTimeout(function () { finish(it[1] ? 'ok' : 'no'); }, it[1] ? 500 : 1000);
+      });
+      box.appendChild(b);
+    });
+  }
+  /* mini game: match 5 pairs */
+  function matchPool() {
+    var st = P().st, l = scope().filter(function (w) { return LV.indexOf(w.lv) <= 2 && st[w.id]; });
+    return l;
+  }
+  function showMatch() {
+    var pool = shuffle(matchPool().slice()), pick = [], seen = {};
+    for (var i = 0; i < pool.length && pick.length < 5; i++) { var k = norm(pool[i].gl[0]); if (seen[k] || seen['w' + norm(pool[i].w)]) continue; seen[k] = 1; seen['w' + norm(pool[i].w)] = 1; pick.push(pool[i]); }
+    sinceMatch = 0;
+    if (pick.length < 4) { show(); return; }
+    cur = null;
+    ['prompt', 'pic', 'word', 'sub', 'tags', 'listenTop', 'ask', 'after', 'micRes'].forEach(function (id) { $(id).hidden = true; });
+    $('match').hidden = false; $('mDone').hidden = true; $('mMsg').textContent = 'Tap a word, then its translation.';
+    var L = $('mL'), R = $('mR'), sel = null, left = pick.length, miss = 0;
+    L.textContent = ''; R.textContent = '';
+    function mk(w, side) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'mb';
+      b.textContent = side === 'L' ? w.w : w.gl[0];
+      b.setAttribute('lang', side === 'L' ? S.target : S.native);
+      b.addEventListener('click', function () {
+        if (b.disabled) return;
+        if (side === 'L') speak(w.w, byCode(S.target).tts, 0.9);
+        if (!sel || sel.side === side) {
+          if (sel) sel.b.classList.remove('sel');
+          sel = { b: b, w: w, side: side }; b.classList.add('sel'); return;
+        }
+        if (sel.w.id === w.id) {
+          [sel.b, b].forEach(function (x) { x.classList.remove('sel'); x.classList.add('done'); x.disabled = true; });
+          beep(true); sel = null; left--;
+          if (!left) {
+            confetti();
+            $('mMsg').textContent = miss ? 'All pairs found! Mistakes: ' + miss + '.' : 'Perfect! No mistakes 🌟';
+            if (!miss) S.flags.perfect = 1;
+            $('mDone').hidden = false;
+            track(function (d) { d.c += pick.length; d.ok += Math.max(0, pick.length - miss); }); save(); goalCheck(); checkAch();
+          }
+        } else {
+          miss++;
+          var a = sel.b; a.classList.remove('sel'); a.classList.add('bad'); b.classList.add('bad'); beep(false); shake($('match'));
+          setTimeout(function () { a.classList.remove('bad'); b.classList.remove('bad'); }, 500);
+          sel = null;
+        }
+      });
+      return b;
+    }
+    pick.forEach(function (w) { L.appendChild(mk(w, 'L')); });
+    shuffle(pick.slice()).forEach(function (w) { R.appendChild(mk(w, 'R')); });
+  }
+
   /* ---------- study card ---------- */
   var cur = null, answered = false, interacted = false;
 
@@ -964,6 +1317,9 @@
   }
 
   function show() {
+    $('match').hidden = true;
+    ['prompt', 'word'].forEach(function (id) { $(id).hidden = false; });
+    if (sinceMatch >= 8 && matchPool().length >= 5) { showMatch(); return; }
     cur = pickNext();
     answered = false;
     $('after').hidden = true;
@@ -984,15 +1340,26 @@
       setWord($('word'), (S.lvl === ALL && S.tp === ALL) ? 'All words learned' : 'All words here are learned. Pick another level or topic.', false);
       }
       $('sub').hidden = true;
+      $('pic').hidden = true;
       $('tags').textContent = '';
       $('listenTop').hidden = true;
       $('ask').hidden = true;
       return;
     }
-    var tn = S.dir === 'tn';
-    $('prompt').textContent = tn ? ('Translate into ' + nat.name) : ('Write in ' + lg.name);
+    curMode = pickMode(cur);
+    curDir = curMode === 'type' ? S.dir : (curMode === 'mc_tn' ? 'tn' : 'nt');
+    var tn = curDir === 'tn', ear = curMode === 'mc_ear' || curMode === 'ear_type', mc = curMode.indexOf('mc_') === 0;
+    $('prompt').textContent = { mc_tn: 'Choose the translation', mc_nt: 'Choose the word in ' + lg.name, mc_ear: 'Listen and choose', ear_type: 'Listen and write in ' + lg.name }[curMode] || (tn ? ('Translate into ' + nat.name) : ('Write in ' + lg.name));
+    $('word').classList.toggle('ear', ear);
+    var em = emoFor(cur); $('pic').textContent = em; $('pic').hidden = !em || ear;
+    $('ex').hidden = true;
+    $('opts').hidden = !mc; $('form').hidden = mc;
+    if (mc) buildOpts();
     var sub = $('sub');
-    if (tn) {
+    if (ear) {
+      setWord($('word'), '🎧 Tap to listen', false);
+      sub.hidden = true;
+    } else if (tn) {
       setWord($('word'), cur.w, true);
       var bits = [];
       if (cur.ro) bits.push(cur.ro);
@@ -1007,13 +1374,16 @@
     inp.setAttribute('lang', tn ? S.native : S.target);
     inp.setAttribute('dir', 'auto');
     inp.placeholder = tn ? ('Translation in ' + nat.name) : (lg.name + (lg.note === 'with pinyin' ? ' (characters or pinyin)' : (lg.rtl ? ' (script or transliteration)' : '')));
-    showListen(tn && canSpeak);
+    showListen((tn || ear) && canSpeak);
     $('micRes').hidden = true;
-    $('micAskRow').hidden = !(SR && !tn);
+    $('micAskRow').hidden = !(SR && !tn && !mc && !ear);
     if (SR && tn) $('listenTop').hidden = false;
+    var mics = document.querySelectorAll('#listenTop [data-mic]');
+    for (var q = 0; q < mics.length; q++) mics[q].hidden = !SR || ear || curMode === 'mc_nt';
     setTags();
-    if (S.auto && tn && interacted) say(0.9, '');
-    try { inp.focus({ preventScroll: true }); } catch (e) {}
+    if (ear && interacted) setTimeout(function () { say(0.85, ''); }, 250);
+    else if (S.auto && tn && interacted) say(0.9, '');
+    if (!mc) { try { inp.focus({ preventScroll: true }); } catch (e) {} }
   }
 
   function say(rate, variant) {
@@ -1038,19 +1408,21 @@
       msg = pr.st[id].s === 'done' ? 'Learned (100%).' : 'Progress ' + PCT[ns] + '%. ' + whenText(pr.st[id], pr);
     }
     var learnedNow = pr.st[id].s === 'done' && !(s && s.s === 'done');
+    fx(result !== 'no'); sinceMatch++;
     track(function (d) { d.c++; if (result !== 'no') d.ok++; if (learnedNow) d.l++; });
     save();
     renderStats();
     answered = true;
     var correct;
-    if (S.dir === 'tn') correct = cur.gl.join(' / ');
+    if (curDir === 'tn') correct = cur.gl.join(' / ');
     else correct = cur.w + (cur.alt ? ' (US: ' + cur.alt + ')' : '') + (cur.ro ? ' · ' + cur.ro : '');
     var fb = $('fb');
     fb.className = 'fb ' + result;
     $('fbHead').textContent = result === 'ok' ? 'Correct' : (result === 'near' ? 'Almost. Correct spelling:' : 'Remember:');
     var ans = $('fbAns');
+    ans.setAttribute('lang', curDir === 'tn' ? S.native : S.target);
     ans.textContent = correct;
-    ans.setAttribute('dir', S.dir === 'nt' && byCode(S.target).rtl ? 'rtl' : 'ltr');
+    ans.setAttribute('dir', curDir === 'nt' && byCode(S.target).rtl ? 'rtl' : 'ltr');
     $('fbNext').textContent = msg;
     var showAudio = canSpeak || !!SR;
     $('listenAfter').hidden = !showAudio;
@@ -1063,7 +1435,18 @@
     $('ask').hidden = true;
     $('after').hidden = false;
     $('ans').disabled = true;
-    if (S.dir === 'nt' && S.auto && canSpeak) say(0.9, '');
+    var em2 = emoFor(cur); if (em2) { $('pic').textContent = em2; $('pic').hidden = false; }
+    var ex = exFor(cur);
+    if (ex) {
+      var et = $('exT'); et.textContent = ''; et.setAttribute('lang', S.target); et.setAttribute('dir', byCode(S.target).rtl ? 'rtl' : 'ltr');
+      wordSpans(et, ex[0], $('ex'), '');
+      $('exR').textContent = ex[1]; $('exR').hidden = !ex[1];
+      var old = $('ex').querySelector('.wpop'); if (old) old.remove();
+      $('exSay').hidden = !canSpeak;
+      $('ex').hidden = false;
+    } else $('ex').hidden = true;
+    goalCheck(); checkAch();
+    if (curDir === 'nt' && canSpeak && (S.auto || curMode !== 'type')) say(0.9, '');
   }
 
   $('form').addEventListener('submit', function (e) {
@@ -1090,6 +1473,8 @@
       else micResult('bad', '🔁 Try again. ' + pc + '% · I heard: “' + r.t + '”');
     });
   });
+  $('word').addEventListener('click', function () { if (cur && $('word').classList.contains('ear')) say(0.85, ''); });
+  $('mDone').addEventListener('click', show);
   $('micAns').addEventListener('click', function () {
     if (answered || !cur) return;
     var lg = byCode(S.target);
@@ -1183,13 +1568,15 @@
     $('setName').textContent = tn || (S.lvl === ALL ? 'All words' : S.lvl + ' · ' + LVNAME[S.lvl]);
     var lg = byCode(S.target), nat = natByCode(S.native);
     var n = document.createElement('small');
-    n.textContent = ' ' + lg.own;
+    n.textContent = ' ' + lg.own; n.setAttribute('translate', 'no');
     $('now').textContent = lg.name;
     $('now').appendChild(n);
     $('dirTN').textContent = lg.name + ' → ' + nat.name;
     $('dirNT').textContent = nat.name + ' → ' + lg.name;
     setDir(S.dir);
     buildLevels();
+    loadEx(S.target);
+    var n0 = todayCards(); $('todayPill').textContent = '🎯 ' + Math.min(n0, S.goal) + '/' + S.goal; $('todayPill').classList.toggle('done', n0 >= S.goal);
     show();
   }
 
@@ -1216,7 +1603,7 @@
       b.className = 'lang' + (l.code === rec ? ' rec' : '');
       var names = document.createElement('span'); names.className = 'names';
       var nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = l.name;
-      var nv = document.createElement('span'); nv.className = 'nv'; nv.textContent = l.own + (l.note ? ' · ' + l.note : '');
+      var nv = document.createElement('span'); nv.className = 'nv'; nv.setAttribute('translate', 'no'); nv.textContent = l.own + (l.note ? ' · ' + l.note : '');
       if (l.rtl) nv.setAttribute('dir', 'auto');
       names.appendChild(nm); names.appendChild(nv);
       var left = document.createElement('span'); left.className = 'left';
@@ -1267,9 +1654,11 @@
     $('setTgtV').textContent = t ? (t.code === 'en' ? '🇬🇧' : (FLAG[t.code] || '')) + ' ' + t.name : '—';
     $('setAuto').setAttribute('aria-pressed', S.auto ? 'true' : 'false');
     $('setAutoV').textContent = S.auto ? 'On' : 'Off';
+    $('setSfx').setAttribute('aria-pressed', S.sfx ? 'true' : 'false'); $('setSfxV').textContent = S.sfx ? 'On' : 'Off';
+    $('setGoalV').textContent = S.goal;
   }
   function screen(id) {
-    ['welcome', 'skinPick', 'settings', 'natPick', 'pick', 'menu', 'report', 'talk', 'study'].forEach(function (k) { $(k).hidden = k !== id; });
+    ['welcome', 'skinPick', 'settings', 'natPick', 'pick', 'menu', 'report', 'ltest', 'talk', 'study'].forEach(function (k) { $(k).hidden = k !== id; });
     if (id !== 'settings') lastScreen = id;
     document.querySelector('.top').hidden = id === 'welcome';
     $('btnLang').hidden = id !== 'study';
@@ -1288,11 +1677,12 @@
       var left = document.createElement('span'); left.className = 'left';
       var fl = document.createElement('span'); fl.className = 'flag'; fl.setAttribute('aria-hidden', 'true'); fl.textContent = FLAG[n.code] || '';
       var names = document.createElement('span'); names.className = 'names';
-      var nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = n.own;
+      var nm = document.createElement('span'); nm.className = 'nm'; nm.setAttribute('translate', 'no'); nm.textContent = n.own;
       var nv = document.createElement('span'); nv.className = 'nv'; nv.textContent = n.name;
       names.appendChild(nm); names.appendChild(nv);
       left.appendChild(fl); left.appendChild(names); b.appendChild(left);
       b.addEventListener('click', function () {
+        setUI(n.code);
         if (S.native !== n.code) { S.native = n.code; if (S.target === n.code) S.target = ''; cache = { key: '', list: [] }; save(); }
         showPick();
       });
@@ -1331,8 +1721,11 @@
     $('goalSub').textContent = done + ' of ' + all.length + ' words learned';
     var marks = [1, 5, 10, 25, 50, 75, 100], nx = marks.filter(function (m) { return m > pct; })[0];
     $('goalNext').textContent = pct === 0 ? 'Start any topic to take the first step.' : nx ? 'Next goal: ' + nx + '%' : 'You did it! 🎉';
+    var pl = S.placed[S.target];
+    if (!pl && P().t === 0) { S.placed[S.target] = 'offered'; save(); showTest(); return; }
+    $('testSmall').textContent = pl && pl !== 'offered' ? 'Your level: ' + pl + ' · test again' : '2-minute test';
     var stk = streak();
-    $('repSmall').textContent = '🔥 ' + stk + (stk === 1 ? ' day' : ' days');
+    $('repSmall').textContent = '🔥 ' + stk + (stk === 1 ? ' day' : ' days') + ' · 🎯 ' + Math.min(todayCards(), S.goal) + '/' + S.goal;
     renderTalks();
     function stat(list) { var d = 0; list.forEach(function (w) { if (st[w.id] && st[w.id].s === 'done') d++; }); return d; }
     function go(lv, tp) { S.lvl = lv; S.tp = tp; save(); showStudy(); }
@@ -1342,7 +1735,7 @@
       var l = all.filter(function (w) { return w.lv === lv; });
       if (!l.length) return;
       var d = stat(l);
-      L.appendChild(tile(lv + ' · ' + LVNAME[lv], l.length + ' words · ' + d + ' learned', d, l.length, '', function () { go(lv, ALL); }));
+      L.appendChild(tile(lv + ' · ' + LVNAME[lv], (pl === lv ? '⭐ Your level · ' : '') + l.length + ' words · ' + d + ' learned', d, l.length, pl === lv ? 'mine' : '', function () { go(lv, ALL); }));
     });
     var T = $('tpList'); T.textContent = '';
     TOPICS.forEach(function (t) {
@@ -1352,6 +1745,78 @@
       T.appendChild(tile(ru ? t[2] : t[1], l.length + ' words · ' + d + ' learned', d, l.length, '', function () { go(ALL, t[0]); }));
     });
   }
+  /* ---------- level test ---------- */
+  var LT = null;
+  function showTest() {
+    screen('ltest');
+    var all = words(), qs = [];
+    LV.forEach(function (lv) { shuffle(all.filter(function (w) { return w.lv === lv && w.gl.length; })).slice(0, 3).forEach(function (w) { qs.push(w); }); });
+    LT = { qs: qs, i: 0, right: {}, cnt: {}, known: [] };
+    $('ltCard').hidden = false; $('ltDone').hidden = true;
+    ltNext();
+  }
+  function ltNext() {
+    var q = LT.qs[LT.i];
+    if (!q || ltStop()) { ltEnd(); return; }
+    $('ltBar').style.width = Math.round(LT.i / LT.qs.length * 100) + '%';
+    $('ltPrompt').textContent = 'Question ' + (LT.i + 1) + ' of ' + LT.qs.length + ' · ' + q.lv;
+    setWord($('ltWord'), q.w, true);
+    var box = $('ltOpts'); box.textContent = '';
+    var right = q.gl[0], seen = {}; seen[norm(right)] = 1;
+    var pool = shuffle(words().filter(function (w) { return w.lv === q.lv && w.id !== q.id; }).slice()), picks = [];
+    for (var i = 0; i < pool.length && picks.length < 3; i++) { var k = norm(pool[i].gl[0]); if (!k || seen[k]) continue; seen[k] = 1; picks.push(pool[i].gl[0]); }
+    shuffle([[right, true]].concat(picks.map(function (l) { return [l, false]; }))).forEach(function (it) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'opt'; b.textContent = it[0]; b.setAttribute('lang', S.native);
+      b.addEventListener('click', function () { ltAnswer(q, it[1]); });
+      box.appendChild(b);
+    });
+  }
+  function ltStop() {
+    var lv = LT.qs[LT.i - 1] && LT.qs[LT.i - 1].lv; if (!lv) return false;
+    var c = LT.cnt[lv] || 0, r = LT.right[lv] || 0;
+    return c === 3 && r <= 1 && LT.qs[LT.i] && LT.qs[LT.i].lv !== lv;
+  }
+  function ltAnswer(q, ok) {
+    LT.cnt[q.lv] = (LT.cnt[q.lv] || 0) + 1;
+    if (ok) { LT.right[q.lv] = (LT.right[q.lv] || 0) + 1; LT.known.push(q); }
+    beep(ok); LT.i++; ltNext();
+  }
+  function ltEnd() {
+    var level = 'A0';
+    for (var i = 0; i < LV.length; i++) { var lv = LV[i]; if ((LT.right[lv] || 0) >= 2) level = LV[Math.min(i + 1, LV.length - 1)]; else break; }
+    if ((LT.right.A0 || 0) < 2) level = 'A0';
+    S.placed[S.target] = level;
+    var pr = P();
+    LT.known.forEach(function (w) { if (!pr.st[w.id]) pr.st[w.id] = { s: 'done' }; });
+    save(); checkAch();
+    $('ltBar').style.width = '100%';
+    $('ltCard').hidden = true; $('ltDone').hidden = false;
+    $('ltLevel').textContent = '⭐ ' + level + ' · ' + LVNAME[level];
+    $('ltInfo').textContent = 'You knew ' + LT.known.length + (LT.known.length === 1 ? ' word. It is' : ' words. They are') + ' marked as learned. We suggest starting with ' + level + '.';
+    $('ltStart').textContent = 'Start ' + level;
+    LT.level = level; confetti();
+  }
+  $('ltSkip').addEventListener('click', function () { var q = LT.qs[LT.i]; if (q) ltAnswer(q, false); });
+  $('ltStart').addEventListener('click', function () { S.lvl = LT.level; S.tp = ALL; save(); showStudy(); });
+  $('ltMenu').addEventListener('click', showMenu);
+  $('backTest').addEventListener('click', showMenu);
+  $('btnTest').addEventListener('click', showTest);
+  $('exSay').addEventListener('click', function () { if (cur) { var e = exFor(cur); if (e) speak(e[0], byCode(S.target).tts, 0.85); } });
+  $('setGoal').addEventListener('click', function () {
+    var g = [10, 20, 30, 50], i = g.indexOf(S.goal); S.goal = g[(i + 1) % g.length]; save(); $('setGoalV').textContent = S.goal;
+  });
+  $('setRem').addEventListener('click', function () { $('remRow').hidden = !$('remRow').hidden; });
+  $('remGo').addEventListener('click', function () {
+    var t = ($('remTime').value || '19:00').split(':'), d = new Date(); d.setHours(+t[0], +t[1], 0, 0);
+    if (d < new Date()) d.setDate(d.getDate() + 1);
+    function f(x) { return x.getFullYear() + ('0' + (x.getMonth() + 1)).slice(-2) + ('0' + x.getDate()).slice(-2) + 'T' + ('0' + x.getHours()).slice(-2) + ('0' + x.getMinutes()).slice(-2) + '00'; }
+    var end = new Date(d.getTime() + 10 * 60000);
+    var ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Word Trainer//EN', 'BEGIN:VEVENT', 'UID:wordtrainer-daily-' + Date.now() + '@wordtrainer', 'DTSTAMP:' + f(new Date()), 'DTSTART:' + f(d), 'DTEND:' + f(end), 'RRULE:FREQ=DAILY', 'SUMMARY:🔥 Word Trainer: 5 minutes of words', 'DESCRIPTION:Keep your streak going!', 'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', 'DESCRIPTION:Word Trainer', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'word-trainer-reminder.ics';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    toast('📅 Open the file to add the daily reminder');
+  });
+
   /* ---------- report ---------- */
   function showReport() {
     screen('report');
@@ -1371,11 +1836,12 @@
       var col = document.createElement('div');
       var num = document.createElement('em'); num.textContent = p[1] || '';
       var bar = document.createElement('i'); bar.style.height = Math.max(4, Math.round(p[1] / mx * 90)) + 'px'; if (!p[1]) bar.className = 'zero';
-      var lab = document.createElement('span'); lab.textContent = p[0].toLocaleDateString('en', { weekday: 'short' }).slice(0, 2);
+      var lab = document.createElement('span'); lab.textContent = p[0].toLocaleDateString(uiCode === 'zh' ? 'zh-CN' : uiCode, { weekday: 'short' }).slice(0, uiCode === 'zh' || uiCode === 'ar' ? 3 : 2);
       col.appendChild(num); col.appendChild(bar); col.appendChild(lab); W.appendChild(col);
     });
     var all = 0, ms = 0, n = 0;
     Object.keys(S.days).forEach(function (q) { var e = S.days[q]; all += (e.c || 0); ms += (e.ms || 0); if (active(q)) n++; });
+    renderAch();
     $('rDays').textContent = n; $('rAll').textContent = all; $('rAllMin').textContent = Math.round(ms / 60000);
   }
   $('btnReport').addEventListener('click', showReport);
@@ -1461,7 +1927,7 @@
         sp.classList.add('on');
         var hit = lookup(m[2]), p = document.createElement('p'); p.className = 'wpop';
         var b = document.createElement('b'); b.textContent = m[2]; p.appendChild(b);
-        p.appendChild(document.createTextNode(hit ? ' = ' + hit.g : ' · not in the dictionary. Whole phrase: ' + trText));
+        p.appendChild(document.createTextNode(hit ? ' = ' + hit.g : (trText ? ' · not in the dictionary. Whole phrase: ' + trText : ' · not in the dictionary')));
         bub.appendChild(p);
         speak(m[2], byCode(S.target).tts, 0.8);
       }
@@ -1539,13 +2005,14 @@
     if (r.s >= 0.8) { TK.ok++; cls = 'ok'; head = '✅ Great! ' + pc + '% match'; }
     else if (r.s >= 0.55) { cls = 'near'; head = '👍 Almost (' + pc + '%). The usual way to say it:'; }
     else { cls = 'no'; head = '🔁 Not quite (' + pc + '%). Say it like this:'; }
-    track(function (d) { d.tk++; }); save();
+    track(function (d) { d.tk++; }); save(); checkAch();
     showTalkFb(cls, head, said);
   }
   function showTalkFb(cls, head, said) {
     var c = TK.cur;
     $('tFb').className = 'fb ' + cls; $('tFb').hidden = false;
     $('tFbHead').textContent = head;
+    $('tFbAns').setAttribute('lang', S.target);
     $('tFbAns').textContent = c.tg[0] + (c.tg[1] ? ' · ' + c.tg[1] : '');
     $('tFbAns').setAttribute('dir', byCode(S.target).rtl ? 'rtl' : 'ltr');
     $('tFbYou').textContent = said ? 'You said: “' + said + '”' : '';
@@ -1555,7 +2022,7 @@
   }
   function talkEnd() {
     $('turn').hidden = true;
-    S.talk[S.target + ':' + TK.sc[0]] = 1; save();
+    S.talk[S.target + ':' + TK.sc[0]] = 1; save(); checkAch();
     $('talkScore').textContent = 'You got ' + TK.ok + ' of ' + TK.n + ' replies right' + (TK.n && TK.ok === TK.n ? '. Perfect! 🌟' : '. Try a harder mode next time!');
     $('talkEnd').hidden = false;
     setTimeout(function () { try { $('talkEnd').scrollIntoView({ behavior: 'smooth', block: 'end' }); } catch (e) {} }, 50);
@@ -1595,11 +2062,17 @@
   });
   $('setNat').addEventListener('click', function () { showNat(); });
   $('setTgt').addEventListener('click', function () { if (S.native) showPick(); else showNat(); });
+  $('setSfx').addEventListener('click', function () {
+    S.sfx = !S.sfx; save();
+    $('setSfx').setAttribute('aria-pressed', S.sfx ? 'true' : 'false'); $('setSfxV').textContent = S.sfx ? 'On' : 'Off';
+    if (S.sfx) beep(true);
+  });
   $('setAuto').addEventListener('click', function () {
     S.auto = !S.auto; save(); $('auto').checked = S.auto;
     $('setAuto').setAttribute('aria-pressed', S.auto ? 'true' : 'false'); $('setAutoV').textContent = S.auto ? 'On' : 'Off';
   });
   applySkin(S.skin);
+  if (S.native) setUI(S.native);
   $('backNat').addEventListener('click', showNat);
   $('backLang').addEventListener('click', showPick);
 
