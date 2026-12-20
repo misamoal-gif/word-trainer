@@ -485,6 +485,23 @@
   .seg.play button[aria-pressed="true"] { background: var(--yellow); color: #1B1033; }
   #voiceSel { flex: 1; min-width: 0; }
   .acctbox input { flex: 1 1 100%; }
+  .week.fc i { background: #7FD8FF; }
+  #rFrz, #rFrz2 { display: block; margin-top: 4px; }
+  #ftIn { width: 100%; box-sizing: border-box; font: 500 1rem/1.4 var(--body); padding: 12px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); resize: vertical; }
+  .ftip { font-size: 0.875rem; }
+  .ftrows, .lgrows { display: flex; flex-direction: column; gap: 6px; }
+  .ftrow { display: flex; align-items: center; gap: 10px; background: var(--surface); color: var(--fg); border-radius: 12px; padding: 10px 12px; }
+  .ftrow input { width: 20px; height: 20px; flex: none; }
+  .ftrow b { font-weight: 800; }
+  .ftrow span { flex: 1; color: var(--muted); font-size: 0.875rem; min-width: 0; }
+  .ftrow em { font-style: normal; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(27,16,51,0.08); }
+  .ftunk { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ftunk button { border: 0; border-radius: 999px; padding: 6px 12px; background: var(--surface); color: var(--fg); font: 600 0.9375rem var(--body); }
+  .lgrow { display: flex; align-items: center; gap: 12px; background: var(--surface); color: var(--fg); border-radius: 14px; padding: 12px 14px; }
+  .lgrow .lgp { width: 28px; text-align: center; font-family: var(--display); font-weight: 800; font-size: 1.125rem; }
+  .lgrow .lgn { flex: 1; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lgrow .lgc { font-family: var(--display); font-weight: 800; }
+  .lgrow.me { outline: 3px solid var(--yellow); }
   #word.cloze { font-size: clamp(1.25rem, 5.5vw, 1.75rem); line-height: 1.35; font-weight: 700; }
   #word .gap { display: inline-block; min-width: 3.5em; padding: 0 6px; margin: 0 2px; border-bottom: 3px dashed currentColor; color: var(--muted); }
   #word .gap.filled { color: #12823A; border-bottom-style: solid; }
@@ -683,6 +700,7 @@
     <button type="button" class="setbtn refnote" id="refNote" hidden><span>👥 A friend invited you!</span><small>Sign in so your cards count for them</small></button>
     <button type="button" class="setbtn testbtn" id="btnTest"><span>🧭 Find my level</span><small id="testSmall">2-minute test</small></button>
     <button type="button" class="setbtn" id="btnReport"><span>📊 Your report</span><small id="repSmall"></small></button>
+    <button type="button" class="setbtn" id="btnLeague"><span>🏆 League with friends</span><small id="lgSmall">Who learns more this week?</small></button>
     <p class="label">My words</p>
     <div class="grid" id="myList"></div>
     <p class="label">Conversations</p>
@@ -711,6 +729,42 @@
     <button type="button" class="ghost" id="wMore" hidden>Show more</button>
   </section>
 
+  <section class="pick" id="ftext" hidden>
+    <button type="button" class="back" id="backFt">← Menu</button>
+    <h2 class="q">Words from a text</h2>
+    <p class="sub2">Paste a text: a message, an article, song lyrics. We find the words you can learn from it.</p>
+    <p class="sub2 dark ftip">📷 Text on a photo? On your phone, open the photo, press and hold the text, tap “Copy” and paste it here.</p>
+    <textarea id="ftIn" rows="6" maxlength="6000" placeholder="Paste a text here" aria-label="Paste a text here"></textarea>
+    <button type="button" class="primary" id="ftGo">🔎 Find words</button>
+    <div id="ftRes" hidden>
+      <p class="label" id="ftCount"></p>
+      <div class="ftrows" id="ftRows"></div>
+      <div class="wgrow"><input type="text" id="ftName" aria-label="Group name"><button type="button" class="primary" id="ftSave">📁 Save as a group and study</button></div>
+      <p class="label" id="ftUnkL" hidden>Not in our list yet</p>
+      <p class="sub2" id="ftUnkT" hidden>Tap a word to add it with your own translation.</p>
+      <div class="ftunk" id="ftUnk"></div>
+    </div>
+  </section>
+
+  <section class="pick" id="league" hidden>
+    <button type="button" class="back" id="backLg">← Menu</button>
+    <h2 class="q">🏆 League with friends</h2>
+    <p class="sub2" id="lgSub">Cards this week. A new week starts on Monday.</p>
+    <div class="remrow" id="lgSignin" hidden>
+      <p class="vtip">Sign in to join the league with your friends.</p>
+      <button type="button" class="primary" id="lgSignBtn">☁️ Sign in</button>
+    </div>
+    <div class="remrow" id="lgNickRow" hidden>
+      <label for="lgNick">Your name for friends</label>
+      <input type="text" id="lgNick" maxlength="24" autocomplete="nickname" aria-label="Your name for friends">
+      <button type="button" class="primary" id="lgNickSave">Save</button>
+    </div>
+    <div class="lgrows" id="lgRows"></div>
+    <p class="sub2" id="lgEmpty" hidden>No friends here yet. Send your link: everyone who opens it joins your league.</p>
+    <button type="button" class="primary" id="lgShare">📨 Invite friends</button>
+    <p class="sub2" id="lgShareNote" hidden></p>
+  </section>
+
   <section class="pick" id="addw" hidden>
     <button type="button" class="back" id="backAdd">← Menu</button>
     <h2 class="q">Add your words</h2>
@@ -732,7 +786,7 @@
   <section class="pick" id="report" hidden>
     <button type="button" class="back" id="backRep">← Menu</button>
     <h2 class="q">Your report</h2>
-    <div class="repbig"><div class="fire" aria-hidden="true">🔥</div><div><b id="rStreak">0</b><span id="rStreakL">day streak</span><small id="rBest"></small></div></div>
+    <div class="repbig"><div class="fire" aria-hidden="true">🔥</div><div><b id="rStreak">0</b><span id="rStreakL">day streak</span><small id="rBest"></small><small id="rFrz"></small><small id="rFrz2">+1 for every 7 days in a row</small></div></div>
     <p class="label">Today</p>
     <div class="stats">
       <div class="stat"><b id="rCards">0</b><span>Cards</span></div>
@@ -745,6 +799,9 @@
     </div>
     <p class="label">Last 7 days · cards</p>
     <div class="week" id="rWeek"></div>
+    <p class="label">Coming reviews · next 7 days</p>
+    <p class="sub2" id="rFcT"></p>
+    <div class="week fc" id="rFc"></div>
     <p class="label">Achievements</p>
     <div class="ach" id="achList"></div>
     <p class="label">All time</p>
@@ -1052,8 +1109,9 @@
         S.goal = GOALS.some(function (g) { return g[0] === p.goal; }) ? p.goal : 50;
         S.prem = (p.prem && typeof p.prem === 'object') ? p.prem : {};
         if (p.ref && typeof p.ref === 'object' && typeof p.ref.by === 'string') S.ref = p.ref;
-        ['ach', 'placed', 'flags', 'mine', 'star', 'groups', 'edit'].forEach(function (k) { S[k] = (p[k] && typeof p[k] === 'object') ? p[k] : {}; });
+        ['ach', 'placed', 'flags', 'mine', 'star', 'groups', 'edit', 'frz', 'friends'].forEach(function (k) { S[k] = (p[k] && typeof p[k] === 'object') ? p[k] : {}; });
         S.maxCombo = +p.maxCombo || 0;
+        if (typeof p.nick === 'string') S.nick = p.nick.slice(0, 24);
         S.days = (p.days && typeof p.days === 'object') ? p.days : {};
         S.talk = (p.talk && typeof p.talk === 'object') ? p.talk : {};
         S.skin = SKINS.some(function (k) { return k[0] === p.skin; }) ? p.skin : '';
@@ -1299,23 +1357,44 @@
   function track(f) {
     var k = dayKey(), d = S.days[k] || (S.days[k] = { c: 0, ok: 0, l: 0, ms: 0, tk: 0 }), now = Date.now();
     if (S.ref && !S.ref.d) S.ref.d = k;
+    var was = active(k);
     if (lastAct && now - lastAct < 120000) d.ms += now - lastAct;
     else d.ms += 15000;
     lastAct = now;
     f(d);
+    if (!was && active(k)) earnFreeze();
   }
   function active(k) { var d = S.days[k]; return !!(d && (d.c || d.tk)); }
+  /* streak freezes: 1 earned for every 7 days in a row (max 2); a missed day is covered automatically */
+  var FRZ_MAX = 2;
+  function FZ() { if (!S.frz || typeof S.frz !== 'object') S.frz = {}; if (!S.frz.d) S.frz.d = {}; S.frz.n = +S.frz.n || 0; return S.frz; }
+  function alive(k) { return active(k) || !!(S.frz && S.frz.d && S.frz.d[k]); }
   function streak() {
     var d = new Date(), n = 0;
-    if (!active(dayKey(d))) d.setDate(d.getDate() - 1);
-    while (active(dayKey(d))) { n++; d.setDate(d.getDate() - 1); }
+    if (!alive(dayKey(d))) d.setDate(d.getDate() - 1);
+    while (alive(dayKey(d))) { if (active(dayKey(d))) n++; d.setDate(d.getDate() - 1); }
     return n;
   }
+  function applyFreeze() {
+    var f = FZ(); if (!f.n) return;
+    var d = new Date(); d.setDate(d.getDate() - 1);
+    var gap = [];
+    while (!alive(dayKey(d)) && gap.length <= f.n) { gap.push(dayKey(d)); d.setDate(d.getDate() - 1); }
+    if (!gap.length || gap.length > f.n || !alive(dayKey(d))) return;
+    gap.forEach(function (k) { f.d[k] = 1; }); f.n -= gap.length; save();
+    var st = streak();
+    setTimeout(function () { toast('❄️ A streak freeze saved your ' + st + '-day streak!'); }, 900);
+  }
+  function earnFreeze() {
+    var f = FZ(), st = streak(), k = dayKey();
+    if (st > 0 && st % 7 === 0 && f.e !== k && f.n < FRZ_MAX) { f.n++; f.e = k; setTimeout(function () { toast('❄️ ' + st + ' days in a row! You earned a streak freeze.'); }, 1200); }
+  }
   function bestStreak() {
-    var ks = Object.keys(S.days).filter(active).sort(), best = 0, run = 0, prev = null;
+    var ks = Object.keys(S.days).filter(active).concat(Object.keys((S.frz && S.frz.d) || {})).sort(), best = 0, run = 0, prev = null;
     ks.forEach(function (k) {
       var t = new Date(k + 'T12:00:00');
-      run = (prev && Math.round((t - prev) / 86400000) === 1) ? run + 1 : 1;
+      if (prev && Math.round((t - prev) / 86400000) === 0) return;
+      run = (prev && Math.round((t - prev) / 86400000) === 1) ? run + (active(k) ? 1 : 0) : 1;
       if (run > best) best = run; prev = t;
     });
     return best;
@@ -2128,7 +2207,7 @@
     sel.hidden = !list.length && voices.length > 0; $('voiceTest').hidden = sel.hidden;
   }
   function screen(id) {
-    ['welcome', 'skinPick', 'goalPick', 'limit', 'settings', 'natPick', 'pick', 'menu', 'report', 'ltest', 'talk', 'study', 'words', 'addw'].forEach(function (k) { $(k).hidden = k !== id; });
+    ['welcome', 'skinPick', 'goalPick', 'limit', 'settings', 'natPick', 'pick', 'menu', 'report', 'ltest', 'talk', 'study', 'words', 'addw', 'ftext', 'league'].forEach(function (k) { $(k).hidden = k !== id; });
     if (id !== 'settings') lastScreen = id;
     document.querySelector('.top').hidden = id === 'welcome';
     $('btnLang').hidden = id !== 'study';
@@ -2185,6 +2264,8 @@
   function showMenu() {
     screen('menu');
     refBanner();
+    applyFreeze();
+    $('lgSmall').textContent = lgRank ? ('Your place: ' + lgRank[0] + ' of ' + lgRank[1]) : 'Who learns more this week?';
     var lg = byCode(S.target), all = words(), st = P().st, ru = S.native === 'ru';
     $('menuTitle').textContent = (FLAG[S.target] || '') + ' ' + lg.name + ': what do you want to learn?';
     var sum = 0, done = 0;
@@ -2229,6 +2310,7 @@
     var M = $('myList'); M.textContent = '';
     M.appendChild(tile('📋 Word list', 'Progress, edit, mark', 0, 0, 'nopc', function () { showWords(ALL); }));
     M.appendChild(tile('➕ Add your words', 'Your own words', 0, 0, 'nopc', showAdd));
+    M.appendChild(tile('📝 Words from a text', 'Paste a text, find its words', 0, 0, 'nopc', showFt));
     var sl = all.filter(function (w) { return inTp(w, 'star'); });
     M.appendChild(tile('⭐ Marked words', sl.length + ' words · ' + stat(sl) + ' learned', stat(sl), sl.length, '', function () { if (sl.length) go(ALL, 'star'); else showWords('star'); }));
     var ml = all.filter(function (w) { return w.mine; });
@@ -2623,6 +2705,9 @@
     $('rStreak').textContent = st;
     $('rStreakL').textContent = st === 1 ? 'day streak' : 'days streak';
     $('rBest').textContent = st ? 'Best: ' + b + (b === 1 ? ' day' : ' days') + '. Practise every day to keep it going.' : 'Practise today to start a new streak.';
+    var fz = FZ();
+    $('rFrz').textContent = '❄️ Streak freezes: ' + fz.n + ' of ' + FRZ_MAX; $('rFrz2').hidden = fz.n >= FRZ_MAX;
+    renderForecast();
     $('rCards').textContent = d.c;
     $('rAcc').textContent = d.c ? Math.round(d.ok / d.c * 100) + '%' : '–';
     $('rMin').textContent = Math.round(d.ms / 60000);
@@ -2642,6 +2727,26 @@
     Object.keys(S.days).forEach(function (q) { var e = S.days[q]; all += (e.c || 0); ms += (e.ms || 0); if (active(q)) n++; });
     renderAch();
     $('rDays').textContent = n; $('rAll').textContent = all; $('rAllMin').textContent = Math.round(ms / 60000);
+  }
+  /* how many reviews come back today and on each of the next days (current language) */
+  function renderForecast() {
+    var st = P().st, n = [0, 0, 0, 0, 0, 0, 0], t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    Object.keys(st).forEach(function (id) {
+      var x = st[id]; if (!x || x.s !== 'learn') return;
+      var i = 0;
+      if (x.at) i = Math.max(0, Math.floor((x.at - t0.getTime()) / DAY));
+      if (i < 7) n[i]++;
+    });
+    var W = $('rFc'); W.textContent = ''; var mx = Math.max(1, Math.max.apply(null, n));
+    n.forEach(function (v, i) {
+      var x = new Date(t0); x.setDate(x.getDate() + i);
+      var col = document.createElement('div');
+      var num = document.createElement('em'); num.textContent = v || '';
+      var bar = document.createElement('i'); bar.style.height = Math.max(4, Math.round(v / mx * 90)) + 'px'; if (!v) bar.className = 'zero';
+      var lab = document.createElement('span'); lab.textContent = x.toLocaleDateString(uiCode === 'zh' ? 'zh-CN' : uiCode, { weekday: 'short' }).slice(0, uiCode === 'zh' || uiCode === 'ar' ? 3 : 2);
+      col.appendChild(num); col.appendChild(bar); col.appendChild(lab); W.appendChild(col);
+    });
+    $('rFcT').textContent = 'Today: ' + n[0] + ' to review · tomorrow: ' + n[1];
   }
   $('btnReport').addEventListener('click', showReport);
   $('backRep').addEventListener('click', showMenu);
@@ -2913,7 +3018,7 @@
     return WTFB.put(u.uid, { s: JSON.stringify(S), t: t, v: 1 }).then(function () {
       if (fbUser !== u) return;
       SY.uid = u.uid; SY.st = t; if (!SY.mt) SY.mt = t; sySave(); setAcct();
-    }, function () {}).then(refReport);
+    }, function () {}).then(refReport).then(lgPush);
   }
   function hasProgress(x) {
     var n = 0;
@@ -2934,7 +3039,7 @@
       var x = m.days[k], y = b.days[k], sc = function (d) { return d ? (d.c || 0) + (d.tk || 0) : -1; };
       if (sc(y) > sc(x)) m.days[k] = y;
     });
-    ['ach', 'placed', 'talk', 'flags', 'edit', 'voice'].forEach(function (k) {
+    ['ach', 'placed', 'talk', 'flags', 'edit', 'voice', 'friends'].forEach(function (k) {
       m[k] = objs(m[k]); var y = objs(b[k]); Object.keys(y).forEach(function (q) { if (m[k][q] === undefined) m[k][q] = y[q]; });
     });
     m.star = objs(m.star); Object.keys(objs(b.star)).forEach(function (l) {
@@ -2952,7 +3057,8 @@
     });
     var pa = objs(m.prem), pb = objs(b.prem); if ((+pb.until || 0) > (+pa.until || 0)) m.prem = pb;
     m.maxCombo = Math.max(+m.maxCombo || 0, +b.maxCombo || 0);
-    ['native', 'target', 'skin'].forEach(function (k) { if (!m[k] && b[k]) m[k] = b[k]; });
+    ['native', 'target', 'skin', 'nick'].forEach(function (k) { if (!m[k] && b[k]) m[k] = b[k]; });
+    if (b.frz && (+b.frz.n || 0) > (+((m.frz || {}).n) || 0)) m.frz = b.frz;
     return m;
   }
   function cloudSync(u) {
@@ -3025,7 +3131,11 @@
   (function () {
     var m = /[?&]ref=([A-Za-z0-9_-]{6,64})/.exec(location.search); if (!m) return;
     try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
-    if (S.ref || hasProgress(S) || (SY.uid && SY.uid === m[1])) return;
+    if (SY.uid && SY.uid === m[1]) return;
+    if (S.ref || hasProgress(S)) {
+      if (!(S.ref && S.ref.by === m[1])) { S.friends = S.friends || {}; S.friends[m[1]] = 1; save(); setTimeout(function () { toast('🏆 You joined your friend\'s league!'); }, 800); }
+      return;
+    }
     S.ref = { by: m[1] }; save();
     setTimeout(function () { toast('👥 A friend invited you! Sign in so your cards count for them.'); }, 800);
   })();
@@ -3093,6 +3203,140 @@
       btn.disabled = false; $('fbText').value = ''; fbMsg('Thank you! We read every message. 💛');
     }, function () { btn.disabled = false; fbMsg('Could not send. Check your connection and try again.'); });
   });
+
+  /* ---------- words from a text ---------- */
+  var FT = null;
+  function showFt() {
+    screen('ftext');
+    var lg = byCode(S.target);
+    $('ftIn').setAttribute('lang', S.target); $('ftIn').setAttribute('dir', lg.rtl ? 'rtl' : 'auto');
+    var dt = new Date().toLocaleDateString(uiCode === 'zh' ? 'zh-CN' : uiCode, { day: 'numeric', month: 'short' });
+    $('ftName').value = '📝 ' + dt;
+    loadEx(S.target);
+  }
+  function ftFind() {
+    var text = $('ftIn').value; if (!text.trim()) { $('ftIn').focus(); return; }
+    var all = words(), st = P().st, by = {}, stems = {};
+    all.forEach(function (w) {
+      var b = bareWord(w).toLowerCase(); if (!b || b.indexOf(' ') >= 0) return;
+      if (!by[b]) by[b] = w;
+      if (b.length >= 5) { var k = b.slice(0, b.length - 2); if (!stems[k]) stems[k] = w; }
+    });
+    var toks = [], seen = {}, found = [], unk = [];
+    if (S.target === 'zh') {
+      var keys = Object.keys(by).sort(function (a, b) { return b.length - a.length; }), i = 0, t = text.replace(/\s+/g, '');
+      while (i < t.length) { var hit = null; for (var q = 0; q < keys.length; q++) if (t.substr(i, keys[q].length) === keys[q]) { hit = keys[q]; break; } if (hit) { toks.push(hit); i += hit.length; } else i++; }
+    } else {
+      try { toks = text.match(/[\p{L}\p{M}'’-]+/gu) || []; } catch (e) { toks = text.split(/\s+/); }
+    }
+    toks.forEach(function (raw) {
+      var t = raw.toLowerCase().replace(/^['’-]+|['’-]+$/g, ''); if (S.target === 'ar') t = t.replace(/[\u064B-\u065F\u0670]/g, '');
+      if (!t || t.length < 2 || seen[t]) return; seen[t] = 1;
+      if ((ARTS[S.target] || []).indexOf(t) >= 0) return;
+      var w = by[t];
+      if (!w && t.length >= 4) for (var cut = 1; cut <= 3 && !w; cut++) w = stems[t.slice(0, t.length - cut)] || by[t.slice(0, t.length - cut)];
+      if (!w && t.length >= 2 && S.target !== 'zh') { var bk = null; for (var key in by) if (key.length > t.length && key.length - t.length <= 3 && key.indexOf(t) === 0 && (!bk || key.length < bk.length)) bk = key; if (bk) w = by[bk]; }
+      if (!w && S.target === 'ar' && t.length > 3) w = by[t.replace(/^(وال|بال|فال|لل|ال|و|ب|ف|ل)/, '')];
+      if (w) { if (!found.some(function (f) { return f.id === w.id; })) found.push(w); }
+      else if (!/\d/.test(t) && unk.length < 60) unk.push(raw);
+    });
+    FT = { found: found, unk: unk };
+    var R = $('ftRows'); R.textContent = '';
+    found.forEach(function (w) {
+      var x = st[w.id], done = x && x.s === 'done';
+      var row = document.createElement('label'); row.className = 'ftrow';
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !done; cb.value = w.id;
+      var b = document.createElement('b'); b.textContent = w.w; b.setAttribute('lang', S.target); b.setAttribute('translate', 'no');
+      var sp = document.createElement('span'); sp.textContent = w.gl.join(' / '); sp.setAttribute('translate', 'no');
+      var em = document.createElement('em'); em.textContent = stageInfo(w)[0];
+      row.appendChild(cb); row.appendChild(b); row.appendChild(sp); row.appendChild(em); R.appendChild(row);
+    });
+    $('ftCount').textContent = 'Words found: ' + found.length;
+    $('ftSave').disabled = !found.length;
+    var U = $('ftUnk'); U.textContent = '';
+    unk.forEach(function (u) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = u; b.setAttribute('lang', S.target); b.setAttribute('translate', 'no');
+      b.addEventListener('click', function () { showAdd(); $('awWord').value = u; $('awTr').focus(); });
+      U.appendChild(b);
+    });
+    $('ftUnkL').hidden = $('ftUnkT').hidden = !unk.length;
+    $('ftRes').hidden = false;
+    try { $('ftRes').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+  }
+  $('ftGo').addEventListener('click', ftFind);
+  $('backFt').addEventListener('click', showMenu);
+  $('ftSave').addEventListener('click', function () {
+    var ids = [].map.call(document.querySelectorAll('#ftRows input:checked'), function (c) { return c.value; });
+    if (!ids.length) { toast('Pick at least one word'); return; }
+    var g = newGroup($('ftName').value || '📝'); if (!g) return;
+    g.w = ids; save(); bumpWords();
+    openModePick(function () { S.lvl = ALL; S.tp = 'g:' + g.id; save(); showStudy(); });
+  });
+
+  /* ---------- league with friends (weekly cards) ---------- */
+  var lgRank = null;
+  function weekKey() { var d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dayKey(d); }
+  function weekCards() {
+    var d = new Date(), n = 0, i = (d.getDay() + 6) % 7;
+    for (; i >= 0; i--) { var x = new Date(); x.setDate(x.getDate() - i); var e = S.days[dayKey(x)]; if (e) n += (e.c || 0) + (e.tk || 0); }
+    return n;
+  }
+  function lgPush() {
+    var u = fbUser; if (!u || !window.WTFB || !S.nick) return;
+    var c = Math.min(20000, weekCards()), wk = weekKey();
+    if (S.lgs === wk + ':' + c + ':' + S.nick) return;
+    WTFB.leaguePut(wk, u.uid, { n: S.nick, c: c }).then(function () { S.lgs = wk + ':' + c + ':' + S.nick; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }, function () {});
+    /* tell friends whose link we opened that we are in their league */
+    var fr = Object.keys(S.friends || {}); if (S.ref && S.ref.by) fr.push(S.ref.by);
+    fr.forEach(function (o) { if (o !== u.uid && !(S.frs && S.frs[o])) WTFB.frAdd(o, u.uid).then(function () { S.frs = S.frs || {}; S.frs[o] = 1; }, function () {}); });
+  }
+  function lgFriends(u) {
+    var set = {}; Object.keys(S.friends || {}).forEach(function (k) { set[k] = 1; });
+    if (S.ref && S.ref.by) set[S.ref.by] = 1;
+    return Promise.all([WTFB.refs(u.uid).catch(function () { return []; }), WTFB.frList(u.uid).catch(function () { return []; })]).then(function (r) {
+      r[0].forEach(function (f) { if (f.id) set[f.id] = 1; }); r[1].forEach(function (id) { set[id] = 1; });
+      delete set[u.uid]; return Object.keys(set);
+    });
+  }
+  function showLeague() {
+    screen('league');
+    var on = !!fbUser;
+    $('lgSignin').hidden = on || !!SY.uid;
+    $('lgNickRow').hidden = !on || !!S.nick;
+    if (on && !S.nick) $('lgNick').value = '';
+    $('lgShareNote').hidden = true;
+    lgRender(null);
+    if (!on) { if (SY.uid) fbLoad().then(function () { setTimeout(function () { if (!$('league').hidden && fbUser) showLeague(); }, 1500); }, function () {}); return; }
+    lgPush();
+    var u = fbUser;
+    lgFriends(u).then(function (ids) { return WTFB.leagueGet(weekKey(), ids); }).then(function (list) {
+      if ($('league').hidden) return;
+      lgRender(list.filter(Boolean));
+    }, function () { lgRender([]); });
+  }
+  function lgRender(list) {
+    var R = $('lgRows'); R.textContent = '';
+    if (!list) return;
+    var me = { id: 'me', n: S.nick || 'You', c: weekCards(), me: 1 };
+    var all = list.concat([me]).sort(function (a, b) { return (b.c || 0) - (a.c || 0); });
+    all.forEach(function (p, i) {
+      var r = document.createElement('div'); r.className = 'lgrow' + (p.me ? ' me' : '');
+      var a = document.createElement('span'); a.className = 'lgp'; a.textContent = i < 3 ? ['🥇', '🥈', '🥉'][i] : String(i + 1);
+      var n = document.createElement('span'); n.className = 'lgn'; n.textContent = p.me ? (S.nick || 'You') : (p.n || '?'); if (p.me && !S.nick) n.removeAttribute('translate'); n.setAttribute('translate', 'no'); if (p.me && !S.nick) n.removeAttribute('translate');
+      var c = document.createElement('span'); c.className = 'lgc'; c.textContent = (p.c || 0) + ' 🃏';
+      r.appendChild(a); r.appendChild(n); r.appendChild(c); R.appendChild(r);
+      if (p.me) lgRank = [i + 1, all.length];
+    });
+    $('lgEmpty').hidden = all.length > 1;
+  }
+  $('btnLeague').addEventListener('click', showLeague);
+  $('backLg').addEventListener('click', showMenu);
+  $('lgSignBtn').addEventListener('click', function () { showSettings(); $('acctBox').hidden = false; fbLoad().catch(function () {}); try { $('acctBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} });
+  $('lgNickSave').addEventListener('click', function () {
+    var v = $('lgNick').value.replace(/\s+/g, ' ').trim().slice(0, 24); if (v.length < 2) { $('lgNick').focus(); return; }
+    S.nick = v; S.lgs = ''; save(); showLeague();
+  });
+  $('lgShare').addEventListener('click', function () { shareInvite($('lgShareNote')); });
 
   function begin() {
     if (!S.skin) { showSkinPick(); return; }
