@@ -149,6 +149,34 @@
   .tile i { display: block; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; margin-top: auto; }
   .tile i span { display: block; height: 100%; background: var(--good); }
   .pill.mine { background: #1B1033; color: var(--yellow); }
+  .wtools { display: flex; gap: 8px; }
+  .wtools input { flex: 1; min-width: 0; }
+  .wtools select, #awGrp { flex: none; max-width: 46%; font: inherit; font-weight: 700; border-radius: 12px; border: 2px solid var(--line); background: #fff; color: #1B1033; padding: 10px; }
+  #awGrp { max-width: none; width: 100%; }
+  .wgrow { display: flex; gap: 8px; align-items: center; }
+  .wgrow input { flex: 1; min-width: 0; }
+  .wgbar { display: flex; flex-direction: column; gap: 8px; background: rgba(255,255,255,0.18); border-radius: 16px; padding: 10px; }
+  .wrows { display: flex; flex-direction: column; gap: 8px; }
+  .wrow { background: var(--surface); color: var(--fg); border-radius: 14px; padding: 10px 12px; box-shadow: 0 3px 0 rgba(27,16,51,0.18); }
+  .wrow.starred { box-shadow: 0 0 0 3px var(--yellow), 0 3px 0 rgba(27,16,51,0.18); }
+  .wtop { display: flex; align-items: center; gap: 8px; }
+  .wtxt { flex: 1; min-width: 0; }
+  .wtxt b { display: block; font-family: var(--display); font-weight: 800; font-size: 1.0625rem; overflow-wrap: anywhere; }
+  .wtxt span { display: block; color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+  .wtxt span.ed::after { content: ' ✏️'; }
+  .stg { flex: none; font-weight: 800; font-size: 0.75rem; border-radius: 999px; padding: 3px 8px; background: rgba(27,16,51,0.1); color: #5B4E72; }
+  .stg.l { background: #FFD23F; color: #1B1033; }
+  .stg.d { background: #1E9E5A; color: #fff; }
+  .wib { flex: none; width: 40px; height: 40px; border-radius: 12px; border: 0; background: rgba(27,16,51,0.07); font-size: 1.15rem; cursor: pointer; }
+  .wib[aria-pressed="true"] { background: #FFD23F; }
+  .wbox { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .wbox .row { margin: 0; }
+  .wchk { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .wchk input { width: 20px; height: 20px; }
+  .awform { display: flex; flex-direction: column; gap: 6px; background: var(--surface); color: var(--fg); border-radius: 18px; padding: 14px; }
+  .awform label { font-weight: 700; font-size: 0.875rem; margin-top: 4px; }
+  .awform .primary { margin-top: 8px; }
+  .ghost.danger { color: #CC2238; }
   .tile .tt { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
   .tile .pc { flex: none; background: #1B1033; color: var(--yellow); font-weight: 800; font-size: 0.8125rem; border-radius: 999px; padding: 3px 9px; line-height: 1.3; }
   .tile .pc.z { background: rgba(27,16,51,0.12); color: #5B4E72; }
@@ -571,12 +599,50 @@
     </div>
     <button type="button" class="setbtn testbtn" id="btnTest"><span>🧭 Find my level</span><small id="testSmall">2-minute test</small></button>
     <button type="button" class="setbtn" id="btnReport"><span>📊 Your report</span><small id="repSmall"></small></button>
+    <p class="label">My words</p>
+    <div class="grid" id="myList"></div>
     <p class="label">Conversations</p>
     <div class="grid" id="talkList"><p class="sub2">Loading…</p></div>
     <p class="label">Levels</p>
     <div class="grid" id="lvlList"></div>
     <p class="label">Topics</p>
     <div class="grid" id="tpList"></div>
+  </section>
+
+  <section class="pick" id="words" hidden>
+    <button type="button" class="back" id="backWords">← Menu</button>
+    <h2 class="q">Word list</h2>
+    <div class="wtools">
+      <input type="text" id="wSearch" placeholder="Search a word" aria-label="Search a word" autocapitalize="none" autocorrect="off" spellcheck="false">
+      <select id="wFilter" aria-label="Show"></select>
+    </div>
+    <div class="wgbar" id="wGroupBar" hidden>
+      <button type="button" class="primary" id="wgStudy">▶️ Study this group</button>
+      <div class="wgrow"><input type="text" id="wgName" aria-label="Group name"><button type="button" class="ghost" id="wgRename">Rename</button></div>
+      <button type="button" class="ghost danger" id="wgDel">🗑️ Delete group</button>
+    </div>
+    <div class="wgrow wnew"><input type="text" id="wNewName" placeholder="New group name" aria-label="New group name"><button type="button" class="ghost" id="wNewBtn">📁 Create group</button></div>
+    <p class="sub2" id="wCount"></p>
+    <div class="wrows" id="wRows"></div>
+    <button type="button" class="ghost" id="wMore" hidden>Show more</button>
+  </section>
+
+  <section class="pick" id="addw" hidden>
+    <button type="button" class="back" id="backAdd">← Menu</button>
+    <h2 class="q">Add your words</h2>
+    <p class="sub2">Your words are studied like all the others: cards, writing and repetition.</p>
+    <form class="awform" id="awForm" autocomplete="off">
+      <label for="awWord" id="awWordL">Word</label>
+      <input type="text" id="awWord" autocapitalize="none" autocorrect="off" spellcheck="false">
+      <label for="awTr">Translation</label>
+      <input type="text" id="awTr" autocapitalize="none" spellcheck="false">
+      <label for="awGrp">Group</label>
+      <select id="awGrp"></select>
+      <p class="note" id="awNote" hidden></p>
+      <button type="submit" class="primary">➕ Add</button>
+    </form>
+    <p class="label" id="awListL">My words</p>
+    <div class="wrows" id="awList"></div>
   </section>
 
   <section class="pick" id="report" hidden>
@@ -869,7 +935,7 @@
     hear_cards: ['👂🃏', 'Hear and choose', 'You hear the word and pick the right card'],
     mix: ['🎲', 'Mix', 'All kinds of exercises in turn']
   };
-  var S = { native: '', target: '', dir: 'tn', lvl: ALL, tp: ALL, auto: false, play: 'see_cards', voice: {}, sfx: true, goal: 20, ach: {}, placed: {}, maxCombo: 0, flags: {}, skin: '', days: {}, talk: {}, prog: {} };
+  var S = { native: '', target: '', dir: 'tn', lvl: ALL, tp: ALL, auto: false, play: 'see_cards', voice: {}, sfx: true, goal: 20, ach: {}, placed: {}, maxCombo: 0, flags: {}, skin: '', days: {}, talk: {}, prog: {}, mine: {}, star: {}, groups: {}, edit: {} };
   try {
     var saved = localStorage.getItem(KEY);
     if (saved) {
@@ -885,7 +951,7 @@
         S.play = p.play === 'write' ? 'see_write' : (PLAYS.indexOf(p.play) >= 0 ? p.play : 'see_cards');
         S.voice = (p.voice && typeof p.voice === 'object') ? p.voice : {};
         S.goal = [10, 20, 30, 50].indexOf(p.goal) >= 0 ? p.goal : 20;
-        ['ach', 'placed', 'flags'].forEach(function (k) { S[k] = (p[k] && typeof p[k] === 'object') ? p[k] : {}; });
+        ['ach', 'placed', 'flags', 'mine', 'star', 'groups', 'edit'].forEach(function (k) { S[k] = (p[k] && typeof p[k] === 'object') ? p[k] : {}; });
         S.maxCombo = +p.maxCombo || 0;
         S.days = (p.days && typeof p.days === 'object') ? p.days : {};
         S.talk = (p.talk && typeof p.talk === 'object') ? p.talk : {};
@@ -914,25 +980,44 @@
   /* ---------- words for the current pair ---------- */
   var cache = { key: '', list: [] };
   function words() {
-    var key = S.target + '>' + S.native;
+    var key = S.target + '>' + S.native + '#' + WV;
     if (cache.key === key) return cache.list;
-    var nat = natByCode(S.native), out = [];
-    (DATA[S.target] || []).forEach(function (r, i) {
-      var gl = String((nat.col ? r[nat.col] : (NG[nat.code] || {})[glossKey(S.target, r)]) || '').split(';').map(function (x) { return x.trim(); }).filter(Boolean);
-      if (!gl.length) return;
+    var nat = natByCode(S.native), out = [], ed = S.edit[S.target + '>' + S.native] || {};
+    function mkAcc(gl) {
       var acc = [];
       gl.forEach(function (g) {
         var base = g.replace(/\s*\([^)]*\)/g, '').trim();
         [g, base, base.replace(/^(to|the|a|an) /i, '')].forEach(function (v) { if (v && acc.indexOf(v) < 0) acc.push(v); });
       });
-      out.push({ id: r[0], w: r[0], en: S.target === 'en' ? r[0] : String(r[2] || '').split(';')[0], lv: r[1], gl: gl, acc: acc, ro: r[4] || '', alt: r[5] || '', tp: String(r[7] || 'other').split(',') });
+      return acc;
+    }
+    (DATA[S.target] || []).forEach(function (r, i) {
+      var orig = String((nat.col ? r[nat.col] : (NG[nat.code] || {})[glossKey(S.target, r)]) || '');
+      var gl = splitGl(ed[r[0]] !== undefined ? ed[r[0]] : orig);
+      if (!gl.length) return;
+      var acc = mkAcc(gl);
+      out.push({ orig: orig, edited: ed[r[0]] !== undefined, id: r[0], w: r[0], en: S.target === 'en' ? r[0] : String(r[2] || '').split(';')[0], lv: r[1], gl: gl, acc: acc, ro: r[4] || '', alt: r[5] || '', tp: String(r[7] || 'other').split(',') });
+    });
+    (S.mine[S.target] || []).forEach(function (m) {
+      var gl = splitGl(m.tr, true); if (!gl.length || !m.w) return;
+      out.push({ id: 'my:' + m.id, mid: m.id, w: m.w, en: '', lv: 'MY', gl: gl, acc: mkAcc(gl), ro: '', alt: '', tp: ['mine'], mine: true, orig: m.tr });
     });
     cache = { key: key, list: out };
     return out;
   }
+  var WV = 0;
+  function bumpWords() { WV++; cache = { key: '', list: [] }; save(); }
+  function splitGl(t, comma) { return String(t || '').split(comma ? /[;,]/ : /;/).map(function (x) { return x.trim(); }).filter(Boolean); }
+  function grpOf(id) { return (S.groups[S.target] || []).filter(function (g) { return g.id === id; })[0] || null; }
+  function inTp(w, tp) {
+    if (tp === ALL) return true;
+    if (tp === 'star') return !!(S.star[S.target] || {})[w.id];
+    if (tp.indexOf('g:') === 0) { var g = grpOf(tp.slice(2)); return !!g && g.w.indexOf(w.id) >= 0; }
+    return w.tp.indexOf(tp) >= 0;
+  }
   function scope() {
     var l = words();
-    return l.filter(function (w) { return (S.lvl === ALL || w.lv === S.lvl) && (S.tp === ALL || w.tp.indexOf(S.tp) >= 0); });
+    return l.filter(function (w) { return (S.lvl === ALL || w.lv === S.lvl) && inTp(w, S.tp); });
   }
 
   /* ---------- answer checking ---------- */
@@ -1429,7 +1514,7 @@
     box.textContent = '';
     if (!cur) return;
     var t = document.createElement('span');
-    t.className = 'tag'; t.textContent = cur.lv + ' · ' + LVNAME[cur.lv];
+    t.className = 'tag'; t.textContent = cur.mine ? '✏️ My word' : cur.lv + ' · ' + LVNAME[cur.lv];
     box.appendChild(t);
     var s = P().st[cur.id];
     if (s && s.s === 'learn') {
@@ -1650,7 +1735,7 @@
 
   function buildLevels() {
     var all = words(), sel = $('lvl'), counts = {};
-    var list = all.filter(function (w) { return S.tp === ALL || w.tp.indexOf(S.tp) >= 0; });
+    var list = all.filter(function (w) { return inTp(w, S.tp); });
     list.forEach(function (w) { counts[w.lv] = (counts[w.lv] || 0) + 1; });
     sel.textContent = '';
     var o = document.createElement('option');
@@ -1676,7 +1761,13 @@
       op.value = t[0]; op.textContent = (S.native === 'ru' ? t[2] : t[1]) + ' (' + tc[t[0]] + ')';
       ts.appendChild(op);
     });
-    if (S.tp !== ALL && !tc[S.tp]) S.tp = ALL;
+    var spec = S.tp === 'star' || S.tp === 'mine' || S.tp.indexOf('g:') === 0;
+    if (spec) {
+      var g = S.tp.indexOf('g:') === 0 ? grpOf(S.tp.slice(2)) : null;
+      if (S.tp.indexOf('g:') === 0 && !g) S.tp = ALL;
+      else { var os = document.createElement('option'); os.value = S.tp; os.textContent = S.tp === 'star' ? '⭐ Marked words' : S.tp === 'mine' ? '✏️ My words' : '📁 ' + g.n; if (g) os.setAttribute('translate', 'no'); ts.appendChild(os); }
+    }
+    else if (S.tp !== ALL && !tc[S.tp]) S.tp = ALL;
     ts.value = S.tp;
   }
   $('lvl').addEventListener('change', function () { S.lvl = $('lvl').value; save(); buildLevels(); show(); });
@@ -1701,6 +1792,9 @@
     screen('study');
     var tn = null;
     TOPICS.forEach(function (t) { if (t[0] === S.tp) tn = S.native === 'ru' ? t[2] : t[1]; });
+    if (S.tp === 'star') tn = '⭐ Marked words';
+    if (S.tp === 'mine') tn = '✏️ My words';
+    if (S.tp.indexOf('g:') === 0) { var gg = grpOf(S.tp.slice(2)); tn = gg ? '📁 ' + gg.n : '📁'; }
     $('setName').textContent = tn || (S.lvl === ALL ? 'All words' : S.lvl + ' · ' + LVNAME[S.lvl]);
     var lg = byCode(S.target), nat = natByCode(S.native);
     var n = document.createElement('small');
@@ -1811,7 +1905,7 @@
     if (sel.value !== cur) sel.value = '';
   }
   function screen(id) {
-    ['welcome', 'skinPick', 'settings', 'natPick', 'pick', 'menu', 'report', 'ltest', 'talk', 'study'].forEach(function (k) { $(k).hidden = k !== id; });
+    ['welcome', 'skinPick', 'settings', 'natPick', 'pick', 'menu', 'report', 'ltest', 'talk', 'study', 'words', 'addw'].forEach(function (k) { $(k).hidden = k !== id; });
     if (id !== 'settings') lastScreen = id;
     document.querySelector('.top').hidden = id === 'welcome';
     $('btnLang').hidden = id !== 'study';
@@ -1852,6 +1946,7 @@
     b.type = 'button'; b.className = 'tile' + (cls ? ' ' + cls : '');
     var t = document.createElement('b'); t.textContent = title;
     var p = total ? 100 * done / total : 0, pc = document.createElement('span');
+    if (cls === 'nopc') pc.hidden = true;
     pc.className = 'pc' + (done ? '' : ' z'); pc.setAttribute('translate', 'no');
     pc.textContent = (done && p < 1 ? '<1' : String(Math.round(p))) + '%';
     pc.title = done + ' / ' + total;
@@ -1888,6 +1983,7 @@
     renderTalks();
     function stat(list) { var d = 0; list.forEach(function (w) { if (st[w.id] && st[w.id].s === 'done') d++; }); return d; }
     function go(lv, tp) { openModePick(function () { S.lvl = lv; S.tp = tp; save(); showStudy(); }); }
+    renderMy(all, stat, go);
     var L = $('lvlList'); L.textContent = '';
     L.appendChild(tile('All words', all.length + ' words · ' + stat(all) + ' learned', stat(all), all.length, 'all', function () { go(ALL, ALL); }));
     LV.forEach(function (lv) {
@@ -1904,6 +2000,212 @@
       T.appendChild(tile(ru ? t[2] : t[1], l.length + ' words · ' + d + ' learned', d, l.length, '', function () { go(ALL, t[0]); }));
     });
   }
+  /* ---------- my words, word list, groups, marked words ---------- */
+  function renderMy(all, stat, go) {
+    var M = $('myList'); M.textContent = '';
+    M.appendChild(tile('📋 Word list', 'Progress, edit, mark', 0, 0, 'nopc', function () { showWords(ALL); }));
+    M.appendChild(tile('➕ Add your words', 'Your own words', 0, 0, 'nopc', showAdd));
+    var sl = all.filter(function (w) { return inTp(w, 'star'); });
+    M.appendChild(tile('⭐ Marked words', sl.length + ' words · ' + stat(sl) + ' learned', stat(sl), sl.length, '', function () { if (sl.length) go(ALL, 'star'); else showWords('star'); }));
+    var ml = all.filter(function (w) { return w.mine; });
+    if (ml.length) M.appendChild(tile('✏️ My words', ml.length + ' words · ' + stat(ml) + ' learned', stat(ml), ml.length, '', function () { go(ALL, 'mine'); }));
+    (S.groups[S.target] || []).forEach(function (g) {
+      var gl = all.filter(function (w) { return g.w.indexOf(w.id) >= 0; });
+      var t = tile('📁 ' + g.n, gl.length + ' words · ' + stat(gl) + ' learned', stat(gl), gl.length, '', function () { if (gl.length) go(ALL, 'g:' + g.id); else showWords('g:' + g.id); });
+      t.querySelector('b').setAttribute('translate', 'no');
+      M.appendChild(t);
+    });
+  }
+  var WL = { f: ALL, n: 100, open: '' };
+  function stageInfo(w) {
+    var x = P().st[w.id];
+    if (!x) return ['New', ''];
+    if (x.s === 'done') return ['✓ Learned', 'd'];
+    return [PCT[stage(x)] + '%', 'l'];
+  }
+  function fillFilter() {
+    var sel = $('wFilter'); sel.textContent = '';
+    function opt(v, t, raw) { var o = document.createElement('option'); o.value = v; o.textContent = t; if (raw) o.setAttribute('translate', 'no'); sel.appendChild(o); }
+    opt(ALL, 'All words'); opt('star', '⭐ Marked words'); opt('mine', '✏️ My words');
+    opt('st:new', 'New'); opt('st:learn', 'Learning'); opt('st:done', 'Learned');
+    LV.forEach(function (lv) { opt('lv:' + lv, lv + ' · ' + LVNAME[lv]); });
+    (S.groups[S.target] || []).forEach(function (g) { opt('g:' + g.id, '📁 ' + g.n, true); });
+    sel.value = WL.f;
+    if (sel.value !== WL.f) { WL.f = ALL; sel.value = ALL; }
+  }
+  function showWords(f) {
+    screen('words');
+    WL.f = f || ALL; WL.n = 100; WL.open = ''; $('wSearch').value = '';
+    fillFilter(); renderWords();
+  }
+  function wordMatches(w) {
+    var f = WL.f, x = P().st[w.id];
+    if (f === 'st:new' && x) return false;
+    if (f === 'st:learn' && !(x && x.s === 'learn')) return false;
+    if (f === 'st:done' && !(x && x.s === 'done')) return false;
+    if (f.indexOf('lv:') === 0 && w.lv !== f.slice(3)) return false;
+    if ((f === 'star' || f === 'mine' || f.indexOf('g:') === 0) && !inTp(w, f)) return false;
+    var q = norm($('wSearch').value);
+    if (q && norm(w.w).indexOf(q) < 0 && norm(w.gl.join(' ')).indexOf(q) < 0 && (!w.ro || norm(w.ro).indexOf(q) < 0)) return false;
+    return true;
+  }
+  function renderWords() {
+    var g = WL.f.indexOf('g:') === 0 ? grpOf(WL.f.slice(2)) : null;
+    $('wGroupBar').hidden = !g;
+    if (g) $('wgName').value = g.n;
+    var list = words().filter(wordMatches), box = $('wRows');
+    box.textContent = '';
+    $('wCount').textContent = list.length + ' words';
+    if (!list.length && g) { var e = document.createElement('p'); e.className = 'sub2'; e.textContent = 'This group is empty. Choose "All words", then tap 📁 next to a word to add it here.'; box.appendChild(e); }
+    list.slice(0, WL.n).forEach(function (w) { box.appendChild(wordRow(w)); });
+    $('wMore').hidden = list.length <= WL.n;
+  }
+  function wordRow(w) {
+    var row = document.createElement('div'), starred = !!(S.star[S.target] || {})[w.id];
+    row.className = 'wrow' + (starred ? ' starred' : '');
+    var top = document.createElement('div'); top.className = 'wtop';
+    var tx = document.createElement('div'); tx.className = 'wtxt';
+    var b = document.createElement('b'); b.textContent = w.w; b.setAttribute('translate', 'no'); b.setAttribute('lang', S.target);
+    var lg = byCode(S.target); if (lg && lg.rtl) b.setAttribute('dir', 'rtl');
+    var tr = document.createElement('span'); tr.textContent = w.gl.join('; ') + (w.ro ? '  ·  ' + w.ro : ''); tr.setAttribute('translate', 'no');
+    if (w.edited) tr.className = 'ed';
+    tx.appendChild(b); tx.appendChild(tr);
+    var si = stageInfo(w), sp = document.createElement('span'); sp.className = 'stg ' + si[1]; sp.textContent = si[0];
+    function ib(txt, label, pressed, fn) { var x = document.createElement('button'); x.type = 'button'; x.className = 'wib'; x.textContent = txt; x.setAttribute('aria-label', label); if (pressed !== null) x.setAttribute('aria-pressed', pressed ? 'true' : 'false'); x.addEventListener('click', fn); return x; }
+    var star = ib(starred ? '⭐' : '☆', 'Mark word', starred, function () {
+      var m = S.star[S.target] = S.star[S.target] || {};
+      if (m[w.id]) delete m[w.id]; else m[w.id] = 1;
+      save(); var on = !!m[w.id];
+      star.textContent = on ? '⭐' : '☆'; star.setAttribute('aria-pressed', on ? 'true' : 'false'); row.classList.toggle('starred', on);
+      if (WL.f === 'star' && !on) renderWords();
+    });
+    var ed = ib('✏️', 'Edit translation', null, function () { WL.open = WL.open === 'e' + w.id ? '' : 'e' + w.id; fillBox(); });
+    var gr = ib('📁', 'Add to group', null, function () { WL.open = WL.open === 'g' + w.id ? '' : 'g' + w.id; fillBox(); });
+    top.appendChild(tx); top.appendChild(sp); top.appendChild(star); top.appendChild(ed); top.appendChild(gr);
+    row.appendChild(top);
+    var bx = document.createElement('div'); bx.className = 'wbox'; bx.hidden = true; row.appendChild(bx);
+    function fillBox() {
+      document.querySelectorAll('#wRows .wbox').forEach(function (o) { if (o !== bx) { o.hidden = true; o.textContent = ''; } });
+      bx.textContent = '';
+      if (WL.open === 'e' + w.id) {
+        var inp = document.createElement('input'); inp.type = 'text'; inp.value = w.gl.join('; '); inp.setAttribute('aria-label', 'Translation');
+        var hint = document.createElement('p'); hint.className = 'sub2'; hint.style.margin = '0'; hint.textContent = 'Separate several translations with ;';
+        var r = document.createElement('div'); r.className = 'row';
+        var sv = document.createElement('button'); sv.type = 'button'; sv.className = 'primary'; sv.textContent = 'Save';
+        sv.addEventListener('click', function () {
+          var v = inp.value.trim(); if (!splitGl(v, w.mine).length) { inp.focus(); return; }
+          if (w.mine) { (S.mine[S.target] || []).forEach(function (m) { if (m.id === w.mid) m.tr = v; }); }
+          else { var k = S.target + '>' + S.native; S.edit[k] = S.edit[k] || {}; if (v === w.orig) delete S.edit[k][w.id]; else S.edit[k][w.id] = v; }
+          WL.open = ''; bumpWords(); renderWords();
+        });
+        r.appendChild(sv);
+        if (w.edited) {
+          var rs = document.createElement('button'); rs.type = 'button'; rs.className = 'ghost'; rs.textContent = 'Restore original';
+          rs.addEventListener('click', function () { var k = S.target + '>' + S.native; if (S.edit[k]) delete S.edit[k][w.id]; WL.open = ''; bumpWords(); renderWords(); });
+          r.appendChild(rs);
+        }
+        if (w.mine) {
+          var dl = document.createElement('button'); dl.type = 'button'; dl.className = 'ghost danger'; dl.textContent = '🗑️ Delete word';
+          dl.addEventListener('click', function () { delMine(w.mid); WL.open = ''; renderWords(); });
+          r.appendChild(dl);
+        }
+        bx.appendChild(inp); bx.appendChild(hint); bx.appendChild(r);
+        bx.hidden = false; inp.focus();
+      } else if (WL.open === 'g' + w.id) {
+        var gs = S.groups[S.target] || [];
+        if (!gs.length) { var p0 = document.createElement('p'); p0.className = 'sub2'; p0.style.margin = '0'; p0.textContent = 'No groups yet. Create one above with "📁 Create group".'; bx.appendChild(p0); }
+        gs.forEach(function (g) {
+          var l = document.createElement('label'); l.className = 'wchk';
+          var c = document.createElement('input'); c.type = 'checkbox'; c.checked = g.w.indexOf(w.id) >= 0;
+          c.addEventListener('change', function () { var i = g.w.indexOf(w.id); if (c.checked && i < 0) g.w.push(w.id); if (!c.checked && i >= 0) g.w.splice(i, 1); save(); });
+          var t = document.createElement('span'); t.textContent = g.n; t.setAttribute('translate', 'no');
+          l.appendChild(c); l.appendChild(t); bx.appendChild(l);
+        });
+        bx.hidden = false;
+      } else bx.hidden = true;
+    }
+    return row;
+  }
+  function newGroup(name) {
+    name = String(name || '').trim().slice(0, 40); if (!name) return null;
+    var g = { id: Date.now().toString(36), n: name, w: [] };
+    (S.groups[S.target] = S.groups[S.target] || []).push(g); save(); return g;
+  }
+  function delMine(mid) {
+    var id = 'my:' + mid;
+    S.mine[S.target] = (S.mine[S.target] || []).filter(function (m) { return m.id !== mid; });
+    if (S.star[S.target]) delete S.star[S.target][id];
+    (S.groups[S.target] || []).forEach(function (g) { var i = g.w.indexOf(id); if (i >= 0) g.w.splice(i, 1); });
+    delete P().st[id];
+    bumpWords();
+  }
+  function showAdd() {
+    screen('addw');
+    var lg = byCode(S.target), nat = natByCode(S.native);
+    $('awWordL').textContent = 'Word';
+    $('awWord').setAttribute('lang', S.target); $('awWord').setAttribute('placeholder', lg.own); $('awWord').setAttribute('translate', 'no');
+    $('awTr').setAttribute('lang', S.native); $('awTr').setAttribute('placeholder', nat.own || nat.name); $('awTr').setAttribute('translate', 'no');
+    var sel = $('awGrp'), keep = sel.value; sel.textContent = '';
+    var o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'No group'; sel.appendChild(o0);
+    (S.groups[S.target] || []).forEach(function (g) { var o = document.createElement('option'); o.value = g.id; o.textContent = '📁 ' + g.n; o.setAttribute('translate', 'no'); sel.appendChild(o); });
+    sel.value = keep && grpOf(keep) ? keep : '';
+    $('awNote').hidden = true;
+    renderMine();
+  }
+  function renderMine() {
+    var box = $('awList'); box.textContent = '';
+    var ml = words().filter(function (w) { return w.mine; }).reverse();
+    $('awListL').hidden = !ml.length;
+    ml.forEach(function (w) {
+      var row = document.createElement('div'); row.className = 'wrow';
+      var top = document.createElement('div'); top.className = 'wtop';
+      var tx = document.createElement('div'); tx.className = 'wtxt';
+      var b = document.createElement('b'); b.textContent = w.w; b.setAttribute('translate', 'no');
+      var t = document.createElement('span'); t.textContent = w.gl.join('; '); t.setAttribute('translate', 'no');
+      tx.appendChild(b); tx.appendChild(t);
+      var si = stageInfo(w), sp = document.createElement('span'); sp.className = 'stg ' + si[1]; sp.textContent = si[0];
+      var d = document.createElement('button'); d.type = 'button'; d.className = 'wib'; d.textContent = '🗑️'; d.setAttribute('aria-label', 'Delete word');
+      d.addEventListener('click', function () { delMine(w.mid); renderMine(); });
+      top.appendChild(tx); top.appendChild(sp); top.appendChild(d); row.appendChild(top); box.appendChild(row);
+    });
+  }
+  $('awForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var w = $('awWord').value.trim(), t = $('awTr').value.trim(), n = $('awNote');
+    if (!w || !splitGl(t, true).length) { n.textContent = 'Write the word and its translation.'; n.hidden = false; return; }
+    var dup = words().filter(function (x) { return norm(x.w) === norm(w); })[0];
+    if (dup && dup.mine) { n.textContent = 'This word is already in your list.'; n.hidden = false; return; }
+    var m = { id: Date.now().toString(36), w: w.slice(0, 80), tr: t.slice(0, 160) };
+    (S.mine[S.target] = S.mine[S.target] || []).push(m);
+    var g = grpOf($('awGrp').value); if (g) g.w.push('my:' + m.id);
+    bumpWords();
+    $('awWord').value = ''; $('awTr').value = '';
+    n.textContent = dup ? 'Added ✓ (this word is also in the main list)' : 'Added ✓'; n.hidden = false;
+    renderMine(); $('awWord').focus();
+  });
+  $('backAdd').addEventListener('click', showMenu);
+  $('backWords').addEventListener('click', showMenu);
+  $('wFilter').addEventListener('change', function () { WL.f = this.value; WL.n = 100; WL.open = ''; renderWords(); });
+  $('wSearch').addEventListener('input', function () { WL.n = 100; renderWords(); });
+  $('wMore').addEventListener('click', function () { WL.n += 200; renderWords(); });
+  $('wNewBtn').addEventListener('click', function () {
+    var g = newGroup($('wNewName').value); if (!g) { $('wNewName').focus(); return; }
+    $('wNewName').value = ''; WL.f = 'g:' + g.id; fillFilter(); renderWords();
+  });
+  $('wgRename').addEventListener('click', function () {
+    var g = grpOf(WL.f.slice(2)), v = $('wgName').value.trim().slice(0, 40); if (!g || !v) return;
+    g.n = v; save(); fillFilter(); renderWords();
+  });
+  $('wgDel').addEventListener('click', function () {
+    var id = WL.f.slice(2); S.groups[S.target] = (S.groups[S.target] || []).filter(function (g) { return g.id !== id; });
+    if (S.tp === 'g:' + id) S.tp = ALL;
+    save(); WL.f = ALL; fillFilter(); renderWords();
+  });
+  $('wgStudy').addEventListener('click', function () {
+    var f = WL.f; if (!words().some(function (w) { return inTp(w, f); })) return;
+    openModePick(function () { S.lvl = ALL; S.tp = f; save(); showStudy(); });
+  });
+
   /* ---------- guided tour of the menu ---------- */
   var TOUR = [
     ['goal', 'This ring shows how close you are to speaking the language. It grows with every word you learn.'],
@@ -2052,7 +2354,7 @@
   $('wipeNo').addEventListener('click', function () { $('wipeBox').hidden = true; $('wipeBtn').hidden = false; });
   $('wipeYes').addEventListener('click', function () {
     try { localStorage.removeItem(KEY); } catch (e) {}
-    S = { native: '', target: '', dir: 'tn', lvl: ALL, tp: ALL, auto: false, play: 'see_cards', voice: {}, sfx: true, goal: 20, ach: {}, placed: {}, maxCombo: 0, flags: {}, skin: '', days: {}, talk: {}, prog: {} };
+    S = { native: '', target: '', dir: 'tn', lvl: ALL, tp: ALL, auto: false, play: 'see_cards', voice: {}, sfx: true, goal: 20, ach: {}, placed: {}, maxCombo: 0, flags: {}, skin: '', days: {}, talk: {}, prog: {}, mine: {}, star: {}, groups: {}, edit: {} };
     location.reload();
   });
   try { if (synth) synth.addEventListener('voiceschanged', function () { if (!$('settings').hidden) fillVoices(); }); } catch (e) {}
