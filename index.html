@@ -184,6 +184,12 @@
   .limcard { background: var(--surface); color: var(--fg); border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 5px 0 rgba(27,16,51,0.22); }
   .limcard b { font-family: var(--display); font-weight: 800; font-size: 1.0625rem; }
   .limcard small { color: var(--muted); }
+  .reflist { display: flex; flex-direction: column; gap: 4px; font-size: 0.875rem; flex: 1 1 100%; }
+  .reflist:empty { display: none; }
+  .reflist .rf { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(27,16,51,0.06); }
+  .reflist .rf.ok { background: #D8F5DD; color: #13401C; }
+  .reflist .rfh { font-weight: 800; }
+  .refnote { border: 3px solid #FFD23F; }
   .limcard .sub2 { margin: 0; }
   .vwarn { color: #CC2238; font-weight: 700; }
   a.setbtn { text-decoration: none; }
@@ -546,9 +552,10 @@
     </div>
     <div class="limcard">
       <b>👥 Invite 3 friends: 3 months unlimited</b>
-      <small>Each friend opens your link and does 200 cards on their first day.</small>
+      <small>Each friend opens your link, signs in and does 200 cards on their first day.</small>
       <button type="button" class="primary" id="limShare">📨 Share my invite link</button>
       <p class="sub2 dark" id="limShareNote" hidden></p>
+      <div class="reflist" id="limRefs"></div>
     </div>
     <div class="limcard">
       <b>⭐ Premium: unlimited cards</b>
@@ -575,6 +582,13 @@
         <p class="vtip" id="acctMsg" hidden></p>
       </div>
       <button type="button" class="setbtn" id="acctOut" hidden><span>Sign out</span><small id="acctWho" translate="no"></small></button>
+      <button type="button" class="setbtn" id="setInvite"><span>👥 Invite friends</span><small>3 friends = 3 months unlimited</small></button>
+      <div class="remrow refbox" id="setRefBox" hidden>
+        <p class="vtip">Each friend opens your link, signs in and does 200 cards on their first day.</p>
+        <button type="button" class="primary" id="setShare">📨 Share my invite link</button>
+        <p class="vtip" id="setShareNote" hidden></p>
+        <div class="reflist" id="setRefs"></div>
+      </div>
     </div>
     <p class="label">Style</p>
     <div class="skins" id="setSkins"></div>
@@ -656,6 +670,7 @@
         <small id="goalNext"></small>
       </div>
     </div>
+    <button type="button" class="setbtn refnote" id="refNote" hidden><span>👥 A friend invited you!</span><small>Sign in so your cards count for them</small></button>
     <button type="button" class="setbtn testbtn" id="btnTest"><span>🧭 Find my level</span><small id="testSmall">2-minute test</small></button>
     <button type="button" class="setbtn" id="btnReport"><span>📊 Your report</span><small id="repSmall"></small></button>
     <p class="label">My words</p>
@@ -1023,6 +1038,7 @@
         S.voice = (p.voice && typeof p.voice === 'object') ? p.voice : {};
         S.goal = GOALS.some(function (g) { return g[0] === p.goal; }) ? p.goal : 50;
         S.prem = (p.prem && typeof p.prem === 'object') ? p.prem : {};
+        if (p.ref && typeof p.ref === 'object' && typeof p.ref.by === 'string') S.ref = p.ref;
         ['ach', 'placed', 'flags', 'mine', 'star', 'groups', 'edit'].forEach(function (k) { S[k] = (p[k] && typeof p[k] === 'object') ? p[k] : {}; });
         S.maxCombo = +p.maxCombo || 0;
         S.days = (p.days && typeof p.days === 'object') ? p.days : {};
@@ -1235,6 +1251,7 @@
   var lastAct = 0;
   function track(f) {
     var k = dayKey(), d = S.days[k] || (S.days[k] = { c: 0, ok: 0, l: 0, ms: 0, tk: 0 }), now = Date.now();
+    if (S.ref && !S.ref.d) S.ref.d = k;
     if (lastAct && now - lastAct < 120000) d.ms += now - lastAct;
     else d.ms += 15000;
     lastAct = now;
@@ -1969,6 +1986,7 @@
     screen('limit');
     $('limTitle').textContent = 'That\'s ' + FREE_LIMIT + ' cards today!';
     $('limShareNote').hidden = true;
+    refShow();
   }
   function showSkinPick() { screen('skinPick'); skinGrid($('skinList')); }
   function showSettings() {
@@ -2056,6 +2074,7 @@
   }
   function showMenu() {
     screen('menu');
+    refBanner();
     var lg = byCode(S.target), all = words(), st = P().st, ru = S.native === 'ru';
     $('menuTitle').textContent = (FLAG[S.target] || '') + ' ' + lg.name + ': what do you want to learn?';
     var sum = 0, done = 0;
@@ -2281,13 +2300,10 @@
   $('backAdd').addEventListener('click', showMenu);
   $('limMenu').addEventListener('click', showMenu);
   $('limTrial').addEventListener('click', function () { S.prem = { until: Date.now() + 7 * DAY, trial: 1 }; save(); toast('⭐ Premium for 7 days: unlimited cards!'); showStudy(); });
-  $('limShare').addEventListener('click', function () {
-    var url = location.href.split('#')[0].split('?')[0], txt = 'Learn words with me in Word Trainer!';
-    var n = $('limShareNote');
-    if (navigator.share) { navigator.share({ title: 'Word Trainer', text: txt, url: url }).catch(function () {}); }
-    else { try { navigator.clipboard.writeText(txt + ' ' + url); toast('Link copied ✓'); } catch (e) {} }
-    n.textContent = 'Friends will be counted once the app is published.'; n.hidden = false;
-  });
+  $('limShare').addEventListener('click', function () { shareInvite($('limShareNote')); });
+  $('setShare').addEventListener('click', function () { shareInvite($('setShareNote')); });
+  $('setInvite').addEventListener('click', function () { var b = $('setRefBox'); b.hidden = !b.hidden; if (!b.hidden) refShow(); });
+  $('refNote').addEventListener('click', function () { showSettings(); $('acctBox').hidden = false; fbLoad().catch(function () {}); try { $('acctBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} });
   $('backWords').addEventListener('click', showMenu);
   $('wFilter').addEventListener('change', function () { WL.f = this.value; WL.n = 100; WL.open = ''; renderWords(); });
   $('wSearch').addEventListener('input', function () { WL.n = 100; renderWords(); });
@@ -2787,7 +2803,7 @@
     return WTFB.put(u.uid, { s: JSON.stringify(S), t: t, v: 1 }).then(function () {
       if (fbUser !== u) return;
       SY.uid = u.uid; SY.st = t; if (!SY.mt) SY.mt = t; sySave(); setAcct();
-    }, function () {});
+    }, function () {}).then(refReport);
   }
   function hasProgress(x) {
     var n = 0;
@@ -2863,6 +2879,7 @@
     $('acctV').textContent = on ? ((SY.mt || 0) > (SY.st || 0) ? 'Saving…' : 'Synced') : 'Keep your progress on all your devices';
     $('acctOut').hidden = !on; $('acctWho').textContent = on ? (fbUser.email || '') : '';
     if (on) { $('acctBox').hidden = true; acctMsg(''); }
+    refBanner();
   }
   function acctGo(fn) {
     acctMsg('Signing in…');
@@ -2892,6 +2909,68 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden && fbUser && (SY.mt || 0) > (SY.st || 0)) cloudPush(); });
   if (SY.uid || SY.pend) fbLoad().catch(function () {});
   if (SY.got) { delete SY.got; sySave(); setTimeout(function () { toast('Progress loaded from your account'); }, 600); }
+
+  /* ---------- invites: 3 friends who each do 200 cards on their first day = 3 months unlimited ---------- */
+  var REF_N = 3, REF_DAYS = 90, refCache = null;
+  (function () {
+    var m = /[?&]ref=([A-Za-z0-9_-]{6,64})/.exec(location.search); if (!m) return;
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+    if (S.ref || hasProgress(S) || (SY.uid && SY.uid === m[1])) return;
+    S.ref = { by: m[1] }; save();
+    setTimeout(function () { toast('👥 A friend invited you! Sign in so your cards count for them.'); }, 800);
+  })();
+  function refCards() { var d = S.ref && S.ref.d && S.days[S.ref.d]; return d ? Math.min(FREE_LIMIT, (d.c || 0) + (d.tk || 0)) : 0; }
+  function refBanner() {
+    var on = !!(S.ref && !fbUser && !SY.uid && (!S.ref.d || S.ref.d === dayKey()));
+    $('refNote').hidden = !on;
+  }
+  function refReport() {
+    /* the invited friend's phone tells the inviter's list how many cards were done on the first day */
+    var u = fbUser, r = S.ref; if (!u || !r || !window.WTFB || r.by === u.uid || !r.d) return;
+    var c = refCards(); if (c <= (r.sent || 0)) return;
+    WTFB.refPut(r.by, u.uid, { c: c, d: r.d }).then(function () { if (S.ref === r) { r.sent = c; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} } }, function () {});
+  }
+  function refGrant(list) {
+    var ok = list.filter(function (f) { return (+f.c || 0) >= FREE_LIMIT; }).length;
+    if (ok >= REF_N && !(S.prem && S.prem.ref)) {
+      var from = Math.max(Date.now(), (S.prem && S.prem.until) || 0);
+      S.prem = { until: from + REF_DAYS * DAY, ref: 1 }; save();
+      toast('🎉 3 friends joined: 3 months unlimited!');
+    }
+    return ok;
+  }
+  function refRender(list) {
+    ['limRefs', 'setRefs'].forEach(function (id) {
+      var box = $(id); box.textContent = '';
+      if (!list) return;
+      var ok = refGrant(list), h = document.createElement('div');
+      h.className = 'rfh'; h.textContent = 'Friends who finished: ' + Math.min(ok, REF_N) + ' of ' + REF_N; box.appendChild(h);
+      list.forEach(function (f, i) {
+        var r = document.createElement('div'), done = (+f.c || 0) >= FREE_LIMIT;
+        r.className = 'rf' + (done ? ' ok' : '');
+        var a = document.createElement('span'); a.textContent = 'Friend ' + (i + 1);
+        var b = document.createElement('span'); b.textContent = done ? '✓ 200 cards' : (Math.min(+f.c || 0, FREE_LIMIT) + ' / ' + FREE_LIMIT);
+        r.appendChild(a); r.appendChild(b); box.appendChild(r);
+      });
+      if (S.prem && S.prem.ref && premOn()) { var g = document.createElement('div'); g.className = 'rf ok'; g.textContent = '⭐ Unlimited until ' + new Date(S.prem.until).toLocaleDateString(S.native || undefined); box.appendChild(g); }
+    });
+  }
+  function refShow() {
+    if (refCache) refRender(refCache);
+    if (!fbUser || !window.WTFB) return;
+    WTFB.refs(fbUser.uid).then(function (l) { refCache = l.sort(function (a, b) { return (+b.c || 0) - (+a.c || 0); }); refRender(refCache); }, function () {});
+  }
+  function shareInvite(n) {
+    if (!fbUser) {
+      n.textContent = 'Sign in first, so we can count your friends.'; n.hidden = false;
+      setTimeout(function () { showSettings(); $('acctBox').hidden = false; fbLoad().catch(function () {}); try { $('acctBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }, 1200);
+      return;
+    }
+    var url = location.href.split('#')[0].split('?')[0] + '?ref=' + fbUser.uid, txt = 'Learn words with me in Word Trainer!';
+    n.hidden = true;
+    if (navigator.share) { navigator.share({ title: 'Word Trainer', text: txt, url: url }).catch(function () {}); }
+    else { try { navigator.clipboard.writeText(txt + ' ' + url); toast('Link copied ✓'); } catch (e) { n.textContent = url; n.hidden = false; } }
+  }
 
   function begin() {
     if (!S.skin) { showSkinPick(); return; }
