@@ -405,6 +405,12 @@
   #ltCard { gap: 14px; }
   #ltCard .ghost { align-self: stretch; }
   .tile.mine { box-shadow: 0 0 0 3px var(--yellow), 0 5px 0 rgba(27,16,51,0.22); }
+  .setbtn.wipe { color: #CC2238; }
+  .setbtn.wipe small { color: #CC2238; opacity: 0.8; }
+  .wipebox { background: var(--surface); color: var(--fg); border-radius: 16px; padding: 14px 16px; border: 2px solid #CC2238; display: flex; flex-direction: column; gap: 6px; }
+  .wipeq { margin: 0; font: 800 1.125rem/1.3 var(--display); color: #CC2238; }
+  .wipet { margin: 0 0 6px; font-size: 0.9375rem; color: var(--muted); }
+  button.primary.danger { background: #CC2238; color: #fff; }
 </style>
 </head>
 <body>
@@ -472,6 +478,18 @@
       </div>
       <button type="button" class="setbtn" id="setSfx" aria-pressed="true"><span>Game sounds</span><small id="setSfxV">On</small></button>
       <button type="button" class="setbtn" id="setAuto" aria-pressed="false"><span>Read words aloud automatically</span><small id="setAutoV">Off</small></button>
+    </div>
+      <p class="label">Start over</p>
+    <div class="setrow">
+      <button type="button" class="setbtn wipe" id="wipeBtn"><span>🗑️ Start from scratch</span><small>Delete everything</small></button>
+      <div class="wipebox" id="wipeBox" hidden>
+        <p class="wipeq">Are you sure?</p>
+        <p class="wipet">All your progress will be lost: learned words, streak, achievements, languages and settings. This cannot be undone.</p>
+        <div class="row" style="margin-top:0">
+          <button type="button" class="primary danger" id="wipeYes">Yes, delete everything</button>
+          <button type="button" class="ghost" id="wipeNo">Cancel</button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -1807,6 +1825,13 @@
   $('backTest').addEventListener('click', showMenu);
   $('btnTest').addEventListener('click', showTest);
   $('exSay').addEventListener('click', function () { if (cur) { var e = exFor(cur); if (e) speak(e[0], byCode(S.target).tts, 0.85); } });
+  $('wipeBtn').addEventListener('click', function () { $('wipeBox').hidden = false; $('wipeBtn').hidden = true; try { $('wipeBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} });
+  $('wipeNo').addEventListener('click', function () { $('wipeBox').hidden = true; $('wipeBtn').hidden = false; });
+  $('wipeYes').addEventListener('click', function () {
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    S = { native: '', target: '', dir: 'tn', lvl: ALL, tp: ALL, auto: false, sfx: true, goal: 20, ach: {}, placed: {}, maxCombo: 0, flags: {}, skin: '', days: {}, talk: {}, prog: {} };
+    location.reload();
+  });
   $('setGoal').addEventListener('click', function () {
     var g = [10, 20, 30, 50], i = g.indexOf(S.goal); S.goal = g[(i + 1) % g.length]; save(); $('setGoalV').textContent = S.goal;
   });
