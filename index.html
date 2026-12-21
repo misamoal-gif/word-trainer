@@ -515,6 +515,10 @@
   #word.cloze { font-size: clamp(1.25rem, 5.5vw, 1.75rem); line-height: 1.35; font-weight: 700; }
   #word .gap { display: inline-block; min-width: 3.5em; padding: 0 6px; margin: 0 2px; border-bottom: 3px dashed currentColor; color: var(--muted); }
   #word .gap.filled { color: #12823A; border-bottom-style: solid; }
+  .replink { display: block; margin: 2px auto 8px; background: none; border: 0; color: var(--fg); opacity: 0.7; font: 600 0.85rem/1.2 var(--body); text-decoration: underline; padding: 6px 10px; cursor: pointer; }
+  .repbox { margin-bottom: 10px; }
+  .repbox .chip[aria-pressed="true"] { background: #FFD23F; color: #1B1033; }
+  .repbox input { flex: 1 1 100%; }
   .fbbox textarea { flex: 1 1 100%; font: 500 1rem/1.4 var(--body); padding: 10px; border-radius: 10px; border: 1.5px solid var(--line); resize: vertical; }
   .acctbox .ghost { flex: 1 1 auto; }
   .vtip { margin: 0; flex: 1 1 100%; font-size: 0.8125rem; color: var(--muted); }
@@ -991,6 +995,18 @@
           <button type="button" class="chip" data-speak="1" data-rate="0.55">Slow</button>
           <button type="button" class="chip" data-speak="1" data-rate="0.9" data-variant="us" data-us hidden>US voice</button>
           <button type="button" class="chip mic" data-mic="1" hidden>🎤 Say it</button>
+        </div>
+        <button type="button" class="replink" id="repBtn">⚠️ Mistake in this word?</button>
+        <div class="remrow repbox" id="repBox" hidden>
+          <div class="reprow" id="repOpts">
+            <button type="button" class="chip" data-r="translation" aria-pressed="false">Wrong translation</button>
+            <button type="button" class="chip" data-r="sound" aria-pressed="false">Wrong pronunciation</button>
+            <button type="button" class="chip" data-r="example" aria-pressed="false">Wrong example</button>
+            <button type="button" class="chip" data-r="other" aria-pressed="false">Something else</button>
+          </div>
+          <input type="text" id="repTxt" maxlength="300" placeholder="What is right? (optional)" aria-label="What is right? (optional)">
+          <button type="button" class="primary" id="repSend">Send</button>
+          <p class="vtip" id="repMsg" hidden></p>
         </div>
         <div class="row" style="margin-top:0"><button type="button" class="primary" id="btnNext">Next</button></div>
       </div>
@@ -1972,6 +1988,7 @@
     var lbl = document.querySelectorAll('[data-lbl="listen"]');
     for (var k = 0; k < lbl.length; k++) lbl[k].textContent = S.target === 'en' ? 'UK voice' : 'Listen';
     $('ask').hidden = true;
+    repReset();
     $('after').hidden = false;
     $('ans').disabled = true;
     var em2 = emoFor(cur); if (em2) { $('pic').textContent = em2; $('pic').hidden = false; }
@@ -3308,6 +3325,32 @@
     fbLoad().then(function (f) { return f.feedback(data); }).then(function () {
       btn.disabled = false; $('fbText').value = ''; fbMsg('Thank you! We read every message. 💛');
     }, function () { btn.disabled = false; fbMsg('Could not send. Check your connection and try again.'); });
+  });
+
+  /* ---------- "Mistake in this word?" on the answer card: goes to the same 'feedback' collection, starts with [word] ---------- */
+  var REPORT_ON = true, repR = '';
+  function repReset() {
+    repR = ''; $('repBtn').hidden = !REPORT_ON; $('repBox').hidden = true; $('repTxt').value = ''; $('repMsg').hidden = true; $('repSend').disabled = false;
+    var o = document.querySelectorAll('#repOpts .chip'); for (var i = 0; i < o.length; i++) o[i].setAttribute('aria-pressed', 'false');
+  }
+  $('repBtn').addEventListener('click', function () { $('repBox').hidden = !$('repBox').hidden; if (!$('repBox').hidden) fbLoad().catch(function () {}); });
+  $('repOpts').addEventListener('click', function (e) {
+    var b = e.target.closest('.chip'); if (!b) return;
+    repR = b.getAttribute('data-r');
+    var o = document.querySelectorAll('#repOpts .chip'); for (var i = 0; i < o.length; i++) o[i].setAttribute('aria-pressed', o[i] === b ? 'true' : 'false');
+  });
+  $('repSend').addEventListener('click', function () {
+    if (!cur) return;
+    var note = $('repTxt').value.trim(), msg = $('repMsg');
+    if (!repR && !note) { msg.textContent = 'Choose what is wrong.'; msg.hidden = false; return; }
+    var ex = exFor(cur);
+    var m = '[word] ' + (repR || 'other') + ' | ' + S.target + ': ' + cur.w + (cur.ro ? ' (' + cur.ro + ')' : '') + ' | ' + S.native + ': ' + (cur.gl || []).join(' / ') +
+      ' | ' + (cur.lv || '') + (ex ? ' | ex: ' + (ex.t || ex[0] || '') : '') + (note ? ' | note: ' + note : '');
+    var btn = $('repSend'); btn.disabled = true; msg.textContent = 'Sending…'; msg.hidden = false;
+    var data = { m: m.slice(0, 1500), t: Date.now(), nat: S.native || '', tgt: S.target || '', ui: (navigator.userAgent || '').slice(0, 200), u: fbUser ? fbUser.uid : '', e: fbUser ? (fbUser.email || '') : '' };
+    fbLoad().then(function (f) { return f.feedback(data); }).then(function () {
+      $('repBox').hidden = true; $('repBtn').hidden = true; toast('Thank you! We will check this word. 💛');
+    }, function () { btn.disabled = false; msg.textContent = 'Could not send. Check your connection and try again.'; });
   });
 
   /* ---------- words from a text ---------- */
