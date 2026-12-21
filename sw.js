@@ -1,7 +1,7 @@
 /* Word Trainer service worker: офлайн-режим.
    При изменении файлов сайта поменяйте номер версии CACHE (например, v2),
    чтобы у пользователей обновился кэш. */
-const CACHE = 'woordtrainer-v53';
+const CACHE = 'woordtrainer-v54';
 const ASSETS = [
   './',
   'index.html',
@@ -33,7 +33,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   /* word recordings: let the browser cache them (iPhone needs real range requests for audio) */
-  if (url.pathname.indexOf('/audio/') >= 0) return;
+  if (url.pathname.indexOf('/audio/') >= 0 || url.pathname.indexOf('/asr') >= 0) return;
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
