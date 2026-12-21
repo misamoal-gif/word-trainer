@@ -447,6 +447,13 @@
   .statask .row button { flex: 1; }
   .statask button.primary { background: #FFD23F; color: #1B1033; border: 0; }
   .statask button.ghost { color: #FFF6E5; border-color: rgba(255,246,229,0.4); }
+  .dictbox { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 21; background: #1B1033; color: #FFF6E5; padding: 14px 16px; border-radius: 18px; box-shadow: 0 12px 30px rgba(27,16,51,0.4); width: min(440px, calc(100% - 28px)); display: flex; flex-wrap: wrap; gap: 8px; }
+  .dictbox b { color: #FFD23F; flex: 1 1 100%; font-family: var(--display); }
+  .dictbox small { flex: 1 1 100%; opacity: 0.8; }
+  .dictbox input { flex: 1 1 100%; font: 600 1.1rem/1 var(--body); padding: 12px; border-radius: 12px; border: 0; }
+  .dictbox button { flex: 1; }
+  .dictbox button.primary { background: #FFD23F; color: #1B1033; border: 0; }
+  .dictbox button.ghost { color: #FFF6E5; border-color: rgba(255,246,229,0.4); }
   .toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20; background: #1B1033; color: #FFD23F; font: 800 1rem/1.3 var(--display); padding: 14px 18px; border-radius: 16px; box-shadow: 0 12px 30px rgba(27,16,51,0.4); max-width: calc(100% - 40px); text-align: center; animation: popin 0.3s ease; }
   .ach { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .ach div { background: var(--surface); color: var(--fg); border-radius: 16px; padding: 10px 6px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; box-shadow: 0 4px 0 rgba(27,16,51,0.2); }
@@ -526,6 +533,12 @@
 </head>
 <body>
 <div class="toast" id="toast" role="status" hidden></div>
+<div class="dictbox" id="dictBox" role="dialog" aria-labelledby="dictT" hidden>
+  <b id="dictT">🎤 Tap the microphone on the keyboard and say it</b>
+  <input type="text" id="dictIn" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <small id="dictTip">The keyboard listens in its own language: switch the keyboard (🌐) to the language you learn.</small>
+  <button type="button" class="primary" id="dictOk">Check</button><button type="button" class="ghost" id="dictNo">Cancel</button>
+</div>
 <div class="statask" id="statAsk" role="dialog" aria-labelledby="statAskT" hidden>
   <b id="statAskT">📊 Help us make the app better?</b>
   <span>We count visits and which screens are used, anonymously: no name, no email, no words you type.</span>
@@ -1466,8 +1479,25 @@
 
   /* ---------- voice input (speech recognition) ---------- */
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  var MIC = !!SR || IOS;
   var recog = null;
+  /* iPhone home-screen apps have no speech recognition (WebKit bug 225298): use the keyboard's dictation instead */
+  var dictCb = null;
+  function dictate(lang, btn, done) {
+    try { if (synth) synth.cancel(); } catch (e) {}
+    var inp = $('dictIn'), lg = byCode(S.target);
+    inp.value = ''; inp.setAttribute('lang', lang); inp.setAttribute('dir', lg && lg.rtl ? 'rtl' : 'auto');
+    dictCb = function (v) { $('dictBox').hidden = true; dictCb = null; btn.classList.remove('on'); inp.blur(); done(v); };
+    btn.classList.add('on');
+    $('dictBox').hidden = false;
+    try { inp.focus(); } catch (e) {}
+  }
+  $('dictOk').addEventListener('click', function () { var v = $('dictIn').value.trim(); if (!v) { $('dictIn').focus(); return; } if (dictCb) dictCb([v]); });
+  $('dictIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('dictOk').click(); } });
+  $('dictNo').addEventListener('click', function () { if (dictCb) dictCb(null); });
+  var IOS_APP = (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) && (navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
   function listenVoice(lang, btn, done) {
+    if (IOS_APP || (!SR && IOS)) { dictate(lang, btn, done); return; }
     if (!SR) { done(null, 'Voice input is not supported in this browser. Try Chrome or Safari.'); return; }
     if (recog) { try { recog.abort(); } catch (e) {} recog = null; }
     try { if (synth) synth.cancel(); } catch (e) {}
@@ -1479,7 +1509,7 @@
     r.onresult = function (e) {
       var alts = [], res = e.results[0];
       for (var i = 0; i < res.length; i++) alts.push(res[i].transcript);
-      fin(alts);
+      clearTimeout(wd); fin(alts);
     };
     r.onerror = function (e) {
       var c = e && e.error;
@@ -1490,9 +1520,13 @@
         : c === 'language-not-supported' ? 'Your phone cannot recognise this language yet.'
         : c === 'no-speech' ? 'I did not hear anything. Tap the microphone and speak.' : 'Could not recognise speech. Try again.';
       try { console.warn('speech recognition error', c); } catch (x) {}
+      if (iOS && c !== 'aborted') { toDict(); return; }
       fin(null, m);
     };
-    r.onend = function () { fin(null, 'I did not hear anything. Tap the microphone and speak.'); };
+    /* iPhone: recognition often starts but never hears anything; switch to keyboard dictation */
+    function toDict() { if (called) return; called = true; if (r.__off) { clearTimeout(wd); recog = null; btn.classList.remove('on'); return; } clearTimeout(wd); try { r.abort(); } catch (e) {} recog = null; audioMode('playback'); btn.classList.remove('on'); dictate(lang, btn, done); }
+    var wd = iOS ? setTimeout(toDict, 7000) : 0;
+    r.onend = function () { clearTimeout(wd); if (iOS && !called) { toDict(); return; } fin(null, 'I did not hear anything. Tap the microphone and speak.'); };
     recog = r; btn.classList.add('on');
     try { r.start(); } catch (e) { fin(null, 'Could not start the microphone.'); }
   }
@@ -1823,7 +1857,7 @@
     var top = $('listenTop');
     top.hidden = !visible;
     var mics = document.querySelectorAll('[data-mic]');
-    for (var m = 0; m < mics.length; m++) mics[m].hidden = !SR;
+    for (var m = 0; m < mics.length; m++) mics[m].hidden = !MIC;
     var us = document.querySelectorAll('[data-us]');
     for (var i = 0; i < us.length; i++) us[i].hidden = !(S.target === 'en' && cur && cur.alt);
     var lbl = document.querySelectorAll('[data-lbl="listen"]');
@@ -1897,7 +1931,7 @@
     $('micAskRow').hidden = !(SR && !tn && !mc && !ear);
     if (SR && tn) $('listenTop').hidden = false;
     var mics = document.querySelectorAll('#listenTop [data-mic]');
-    for (var q = 0; q < mics.length; q++) mics[q].hidden = !SR || ear || curMode === 'mc_nt';
+    for (var q = 0; q < mics.length; q++) mics[q].hidden = !MIC || ear || curMode === 'mc_nt';
     setTags();
     if (ear && interacted) setTimeout(function () { say(0.85, ''); }, 250);
     else if (S.auto && tn && interacted) say(0.9, '');
@@ -2297,7 +2331,8 @@
     $('btnLang').hidden = id !== 'study';
     $('btnSet').hidden = id === 'welcome' || id === 'skinPick' || id === 'settings';
     if (id !== 'study' && id !== 'talk' && synth) { try { synth.cancel(); } catch (e) {} }
-    if (id !== 'study' && id !== 'talk' && recog) { try { recog.abort(); } catch (e) {} }
+    if (id !== 'study' && id !== 'talk' && recog) { try { recog.__off = true; recog.abort(); } catch (e) {} }
+    if (id !== 'study' && id !== 'talk' && dictCb) { $('dictBox').hidden = true; dictCb = null; }
     try { window.scrollTo(0, 0); } catch (e) {}
     if (id !== 'menu') $('statAsk').hidden = true;
     anEv('screen_view', { firebase_screen: id, firebase_screen_class: id });
@@ -2967,7 +3002,7 @@
     $('talkTitle').textContent = dl(S.native, sc[0] + '.t')[0];
     $('chat').textContent = '';
     $('talkEnd').hidden = true;
-    $('tMic').hidden = !SR;
+    $('tMic').hidden = !MIC;
     talkStep();
   }
   function talkStep() {
