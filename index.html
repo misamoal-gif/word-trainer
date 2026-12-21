@@ -1805,7 +1805,7 @@
       b.setAttribute('lang', side === 'L' ? S.target : S.native);
       b.addEventListener('click', function () {
         if (b.disabled) return;
-        if (side === 'L') speak(sayText(w), byCode(S.target).tts, 0.9);
+        if (side === 'L') { if (w.mine) speak(sayText(w), byCode(S.target).tts, 0.9); else playWord(S.target, sayText(w), byCode(S.target).tts, 0.9); }
         if (!sel || sel.side === side) {
           if (sel) sel.b.classList.remove('sel');
           sel = { b: b, w: w, side: side }; b.classList.add('sel'); return;
@@ -2003,9 +2003,36 @@
   function earOk(w) { return !(NOEAR[S.target] && NOEAR[S.target][w.w]); }
   function say(rate, variant) {
     if (!cur) return;
-    var lg = byCode(S.target), tag = lg.tts, text = cur.w;
-    if (S.target === 'en' && variant === 'us') { tag = 'en-US'; text = cur.alt || cur.w; }
-    speak(sayText(cur, text), tag, rate);
+    var lg = byCode(S.target), tag = lg.tts, text = cur.w, dir = S.target;
+    if (S.target === 'en' && variant === 'us') { tag = 'en-US'; text = cur.alt || cur.w; if (cur.alt) dir = 'en-us'; else dir = ''; }
+    var t = sayText(cur, text);
+    if (dir && !cur.mine) playWord(dir, t, tag, rate); else speak(t, tag, rate);
+  }
+  /* recorded neural voice (tools/audio/gen_audio.py): audio/<lang>/<fnv1a(text)>.mp3; the phone's voice is the fallback */
+  var wAudio = null, wAudioOk = true;
+  function audioKey(t) {
+    var b = unescape(encodeURIComponent(t)), h = 0x811c9dc5;
+    for (var i = 0; i < b.length; i++) { h ^= b.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return ('0000000' + h.toString(16)).slice(-8);
+  }
+  function playWord(dir, t, tag, rate) {
+    if (!wAudioOk || !window.Audio) { speak(t, tag, rate); return; }
+    try { if (synth) synth.cancel(); } catch (e) {}
+    audioMode('playback');
+    try {
+      if (!wAudio) wAudio = new Audio();
+      var a = wAudio, done = false;
+      try { a.pause(); } catch (e) {}
+      function fall() { if (done) return; done = true; speak(t, tag, rate); }
+      a.onerror = fall;
+      a.src = 'audio/' + dir + '/' + audioKey(t) + '.mp3';
+      var r = rate && rate < 0.8 ? 0.75 : 1;
+      a.playbackRate = r; a.defaultPlaybackRate = r;
+      try { a.preservesPitch = true; a.webkitPreservesPitch = true; } catch (e) {}
+      var p = a.play();
+      if (p && p.catch) p.catch(function (e) { if (e && e.name === 'NotAllowedError') fall(); else fall(); });
+      note('');
+    } catch (e) { speak(t, tag, rate); }
   }
 
   function finish(result) {
