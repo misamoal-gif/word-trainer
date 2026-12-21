@@ -394,6 +394,8 @@
   .micres.good { background: var(--good-bg); color: var(--good); }
   .micres.near { background: var(--near-bg); color: var(--near); }
   .micres.bad { background: var(--bad-bg); color: var(--bad); }
+  .micres { font-size: 1.05rem; }
+  .micres b { display: block; font-size: 1.35rem; margin-bottom: 2px; }
   .word.sm { font-size: 1.375rem; }
   .hint { margin: 0; font: 700 1.125rem/1.35 var(--display); background: var(--accent-soft); border-radius: 12px; padding: 10px 12px; }
   .card.turn { gap: 12px; }
@@ -2071,20 +2073,26 @@
     finish(r);
   });
   $('btnSkip').addEventListener('click', function () { if (!answered && cur) finish('no'); });
-  function micResult(cls, text) { var m = $('micRes'); m.className = 'micres ' + cls; m.textContent = text; m.hidden = false; }
+  function micResult(cls, text, big) {
+    var m = $('micRes'); m.className = 'micres ' + cls; m.textContent = '';
+    if (big) { var b = document.createElement('b'); b.textContent = big; m.appendChild(b); }
+    m.appendChild(document.createTextNode(text || ''));
+    m.hidden = !text && !big;
+    if (big) { try { m.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }
+  }
   document.addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('[data-mic]') : null;
     if (!b || !cur) return;
     var lg = byCode(S.target);
     micResult('near', '🎤 Listening… say: ' + cur.w);
     listenVoice(lg.tts, b, function (alts, err) {
-      if (!alts) { micResult('bad', err); return; }
+      if (!alts) { if (err) micResult('bad', err); else $('micRes').hidden = true; return; }
       var r = bestSim(alts, [cur.w, cur.alt, cur.ro].filter(Boolean)), pc = Math.round(r.s * 100);
       track(function (d) { d.tk++; });
       save();
-      if (r.s >= 0.85) micResult('good', '✅ Excellent! ' + pc + '% · You said: “' + r.t + '”');
-      else if (r.s >= 0.6) micResult('near', '👍 Almost. ' + pc + '% · You said: “' + r.t + '”. Listen and try again.');
-      else micResult('bad', '🔁 Try again. ' + pc + '% · I heard: “' + r.t + '”');
+      if (r.s >= 0.85) { micResult('good', pc + '% · You said: “' + r.t + '”', '✅ You pronounce it right!'); fx(true); toast('✅ You pronounce it right!'); }
+      else if (r.s >= 0.6) { micResult('near', pc + '% · You said: “' + r.t + '”. Listen and try again.', '👍 Almost right'); fx(false); setTimeout(function () { say(0.7, ''); }, 700); }
+      else { micResult('bad', pc + '% · I heard: “' + r.t + '”. Listen and try again.', '❌ Not quite right'); fx(false); setTimeout(function () { say(0.7, ''); }, 700); }
     });
   });
   $('word').addEventListener('click', function () { if (cur && $('word').classList.contains('ear')) say(0.85, ''); });
