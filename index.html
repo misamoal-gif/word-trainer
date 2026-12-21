@@ -607,6 +607,16 @@
         <p class="vtip" id="acctMsg" hidden></p>
       </div>
       <button type="button" class="setbtn" id="acctOut" hidden><span>Sign out</span><small id="acctWho" translate="no"></small></button>
+      <button type="button" class="setbtn wipe" id="delBtn" hidden><span>🗑️ Delete account</span><small>Your account and all saved data</small></button>
+      <div class="wipebox" id="delBox" hidden>
+        <p class="wipeq">Delete your account?</p>
+        <p class="wipet">Your account, saved progress, league entries and invites will be deleted from our servers and from this device. This cannot be undone.</p>
+        <div class="row" style="margin-top:0">
+          <button type="button" class="primary danger" id="delYes">Yes, delete my account</button>
+          <button type="button" class="ghost" id="delNo">Cancel</button>
+        </div>
+        <p class="vtip" id="delMsg" hidden></p>
+      </div>
       <button type="button" class="setbtn" id="setInvite"><span>👥 Invite friends</span><small>3 friends = 3 months unlimited</small></button>
       <div class="remrow refbox" id="setRefBox" hidden>
         <p class="vtip">Each friend opens your link, signs in and does 200 cards on their first day.</p>
@@ -3114,6 +3124,7 @@
     $('acctT').textContent = on ? '☁️ Your progress is saved' : '☁️ Sign in to save progress';
     $('acctV').textContent = on ? ((SY.mt || 0) > (SY.st || 0) ? 'Saving…' : 'Synced') : 'Keep your progress on all your devices';
     $('acctOut').hidden = !on; $('acctWho').textContent = on ? (fbUser.email || '') : '';
+    $('delBtn').hidden = !on || !$('delBox').hidden; if (!on) $('delBox').hidden = true;
     if (on) { $('acctBox').hidden = true; acctMsg(''); }
     refBanner();
   }
@@ -3142,6 +3153,27 @@
     var f = window.WTFB; if (!f) return;
     cloudPush().then(function () { return f.out(); }).then(setAcct, setAcct);
   });
+  /* ---------- delete account (Google Play requires it in the app) ---------- */
+  function delMsg(t) { var n = $('delMsg'); n.textContent = t || ''; n.hidden = !t; }
+  $('delBtn').addEventListener('click', function () { $('delBox').hidden = false; $('delBtn').hidden = true; delMsg(''); try { $('delBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} });
+  $('delNo').addEventListener('click', function () { $('delBox').hidden = true; $('delBtn').hidden = !fbUser; delMsg(''); });
+  $('delYes').addEventListener('click', function () {
+    var f = window.WTFB, u = fbUser; if (!f || !u) return;
+    /* Firebase deletes a sign-in account only shortly after signing in */
+    if (Date.now() - f.signedAt() > 4 * 60 * 1000) { delMsg('For safety, sign out, sign in again and then delete the account.'); return; }
+    var btn = $('delYes'); btn.disabled = true; delMsg('Deleting…');
+    var periods = ['d' + dayKey()], d = new Date();
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    for (var i = 0; i < 8; i++) { periods.push(dayKey(d)); d.setDate(d.getDate() - 7); }
+    clearTimeout(pushT);
+    f.wipe(u.uid, S.ref && S.ref.by, periods).then(function () { return f.delUser(); }).then(function () {
+      try { localStorage.removeItem(KEY); localStorage.removeItem(SYNCK); } catch (e) {}
+      location.reload();
+    }, function (e) {
+      btn.disabled = false;
+      delMsg(e && e.code === 'auth/requires-recent-login' ? 'For safety, sign out, sign in again and then delete the account.' : 'Could not delete. Check your connection and try again.');
+    });
+  });
   document.addEventListener('visibilitychange', function () { if (document.hidden && fbUser && (SY.mt || 0) > (SY.st || 0)) cloudPush(); });
   if (SY.uid || SY.pend) fbLoad().catch(function () {});
   if (SY.got) { delete SY.got; sySave(); setTimeout(function () { toast('Progress loaded from your account'); }, 600); }
@@ -3167,9 +3199,21 @@
   function refReport() {
     /* the invited friend's phone tells the inviter's list how many cards were done on the first day */
     var u = fbUser, r = S.ref; if (!u || !r || !window.WTFB || r.by === u.uid || !r.d) return;
-    var c = refCards(); if (c <= (r.sent || 0)) return;
-    WTFB.refPut(r.by, u.uid, { c: c, d: r.d }).then(function () { if (S.ref === r) { r.sent = c; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} } }, function () {});
+    var c = refCards(); if (c <= (r.sent || 0) || refBusy) return;
+    if (!u.emailVerified) {
+      /* the rules count only confirmed emails (Google sign-in is confirmed already) */
+      if (refChecked) return; refChecked = true;
+      WTFB.fresh().then(function (ok) {
+        if (ok) { refChecked = false; refReport(); return; }
+        toast('📧 Confirm your email (we sent you a link), then your cards count for your friend.');
+        if (!r.vsent) { r.vsent = 1; save(); WTFB.verify().catch(function () {}); }
+      }, function () {});
+      return;
+    }
+    refBusy = true;
+    WTFB.refPut(r.by, u.uid, c, r.d, !r.sent).then(function () { refBusy = false; if (S.ref === r) { r.sent = c; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} } }, function () { refBusy = false; });
   }
+  var refBusy = false, refChecked = false;
   function refGrant(list) {
     var ok = list.filter(function (f) { return (+f.c || 0) >= FREE_LIMIT; }).length;
     if (ok >= REF_N && !(S.prem && S.prem.ref)) {
