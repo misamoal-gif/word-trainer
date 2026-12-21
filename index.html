@@ -395,6 +395,7 @@
   .micres.near { background: var(--near-bg); color: var(--near); }
   .micres.bad { background: var(--bad-bg); color: var(--bad); }
   .micres { font-size: 1.05rem; }
+  .micres .retry { display: flex; margin: 10px 0 0; background: #1B1033; color: #FFD23F; }
   .micres b { display: block; font-size: 1.35rem; margin-bottom: 2px; }
   .word.sm { font-size: 1.375rem; }
   .hint { margin: 0; font: 700 1.125rem/1.35 var(--display); background: var(--accent-soft); border-radius: 12px; padding: 10px 12px; }
@@ -2077,6 +2078,7 @@
     var m = $('micRes'); m.className = 'micres ' + cls; m.textContent = '';
     if (big) { var b = document.createElement('b'); b.textContent = big; m.appendChild(b); }
     m.appendChild(document.createTextNode(text || ''));
+    if (big && cls !== 'good') { var t = document.createElement('button'); t.type = 'button'; t.className = 'chip mic retry'; t.setAttribute('data-mic', '1'); t.textContent = '🎤 Try again'; m.appendChild(t); }
     m.hidden = !text && !big;
     if (big) { try { m.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }
   }
