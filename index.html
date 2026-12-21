@@ -1383,10 +1383,13 @@
     var n = $('spkNote');
     if (msg) { n.textContent = msg; n.hidden = false; } else { n.hidden = true; }
   }
+  /* iPhone: without this, speech is silent while the ring/silent switch is on silent */
+  function audioMode(t) { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) {} }
+  var spkOk = false, spkTm = 0, IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   function speak(text, tag, rate) {
     if (!canSpeak) { note('This browser has no speech support. Try Chrome or Safari.'); return; }
+    audioMode('playback');
     try {
-      synth.cancel();
       var u = new SpeechSynthesisUtterance(text);
       u.lang = tag;
       u.rate = rate || 0.9;
@@ -1394,7 +1397,21 @@
       var v = voiceFor(tag);
       if (v) { u.voice = v; note(''); }
       else if (voices.length) { note('No ' + byCode(S.target).name + ' voice on this phone. Settings ⚙️ shows how to add one for free.'); }
-      synth.speak(u);
+      u.onstart = function () { spkOk = true; clearTimeout(spkTm); };
+      u.onerror = function (e) { if (e && e.error !== 'interrupted' && e.error !== 'canceled') note('Could not play audio on this device.'); };
+      clearTimeout(spkTm);
+      spkTm = setTimeout(function () {
+        try { if (synth.paused) synth.resume(); } catch (e) {}
+        if (!spkOk) note(IOS ? '🔇 No sound? Turn up the volume and switch off silent mode (the switch on the side of the iPhone).' : '🔇 No sound? Turn up the media volume. Settings ⚙️ shows how to add a voice.');
+      }, 2500);
+      /* cancel() right before speak() drops the new word on iPhone and some Android phones */
+      if (synth.speaking || synth.pending) {
+        synth.cancel();
+        setTimeout(function () { try { synth.speak(u); } catch (e) {} }, 60);
+      } else {
+        try { if (synth.paused) synth.resume(); } catch (e) {}
+        synth.speak(u);
+      }
     } catch (e) { note('Could not play audio on this device.'); }
   }
 
@@ -1454,8 +1471,9 @@
     if (!SR) { done(null, 'Voice input is not supported in this browser. Try Chrome or Safari.'); return; }
     if (recog) { try { recog.abort(); } catch (e) {} recog = null; }
     try { if (synth) synth.cancel(); } catch (e) {}
-    var r, called = false;
-    function fin(a, err) { if (called) return; called = true; btn.classList.remove('on'); recog = null; done(a, err); }
+    audioMode('play-and-record');
+    var r, called = false, iOS = IOS;
+    function fin(a, err) { if (called) return; called = true; btn.classList.remove('on'); recog = null; audioMode('playback'); done(a, err); }
     try { r = new SR(); } catch (e) { done(null, 'Voice input is not available here.'); return; }
     r.lang = lang; r.interimResults = false; r.maxAlternatives = 5; r.continuous = false;
     r.onresult = function (e) {
@@ -1464,8 +1482,14 @@
       fin(alts);
     };
     r.onerror = function (e) {
-      var m = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Microphone access is blocked. Allow the microphone for this app in your phone settings.'
-        : e.error === 'no-speech' ? 'I did not hear anything. Tap the microphone and speak.' : 'Could not recognise speech. Try again.';
+      var c = e && e.error;
+      var m = c === 'not-allowed' ? 'Microphone access is blocked. Allow the microphone for this app in your phone settings.'
+        : c === 'service-not-allowed' ? (iOS ? 'Turn on Dictation: iPhone Settings → General → Keyboard → Enable Dictation. Then try again.' : 'Speech recognition is off on this phone. Turn on Google voice typing and try again.')
+        : c === 'audio-capture' ? 'No microphone found, or another app is using it.'
+        : c === 'network' ? 'Voice input needs an internet connection.'
+        : c === 'language-not-supported' ? 'Your phone cannot recognise this language yet.'
+        : c === 'no-speech' ? 'I did not hear anything. Tap the microphone and speak.' : 'Could not recognise speech. Try again.';
+      try { console.warn('speech recognition error', c); } catch (x) {}
       fin(null, m);
     };
     r.onend = function () { fin(null, 'I did not hear anything. Tap the microphone and speak.'); };
