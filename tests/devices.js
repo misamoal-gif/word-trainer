@@ -98,7 +98,7 @@ async function runTests(tests) {
     } catch (e) { bad++; console.log('FAIL', list[n][0], '\n       ', e.message.slice(0, 260)); }
     for (const p of phones) await p.p.context().close();
   } };
-  await Promise.all([run(), run(), run()]);
+  await Promise.all([run(), run(), run(), run(), run(), run()]);
   console.log(`${list.length - bad - skipped} passed, ${bad} failed, ${skipped} skipped`); await browser.close(); srv.close(); process.exit(bad ? 1 : 0);
 }
 module.exports = { runTests, wait, words, state, eq, count, KEY, NOW, SEC, T, DAY, FB, OLD_PAGE };

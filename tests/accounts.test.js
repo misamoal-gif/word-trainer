@@ -2,6 +2,7 @@
      node tests/accounts.test.js [site folder]
    With the real Firebase sign-in and database code on the local emulators (auth 9099, firestore 8089):
      AUTH=1 FB=<bundle from emu_bundle.py auth> firebase emulators:exec --only auth,firestore --project demo-wt "node tests/accounts.test.js" */
+const fs = require('fs'), path = require('path');
 const { runTests, wait, words, state, eq, count, KEY, SEC, T, DAY, FB, OLD_PAGE } = require('./devices.js');
 const ACC = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/';
 let serial = 0;
@@ -20,6 +21,10 @@ async function setup({ cloud, dev }, progress, opt, first) {
     type: (n) => P.p.evaluate(([e, f]) => { document.getElementById('acctEmail').value = e; document.getElementById('acctPass').value = 'secret1'; document.getElementById(f).click(); }, [mail(n), 'acctIn']),
     signIn: async (n) => { await P.click('#acctBtn'); await wait(500); await h.type(n); await wait(FB ? 5000 : 3200); },
     signOut: async (ms) => { await P.click('#acctOut'); await wait(ms || (FB ? 3000 : 1800)); },
+    /* the question "Add this progress to the account?" */
+    asked: () => P.p.evaluate(() => !document.getElementById('ownAsk').hidden),
+    reply: async (yes, ms) => { if (!await h.asked()) throw new Error('no question on the screen'); await P.click(yes ? '#ownYes' : '#ownNo'); await wait(ms === undefined ? (FB ? 5000 : 3200) : ms); },
+    free: () => P.p.evaluate(() => (JSON.parse(localStorage.getItem('wt-free')) || []).map((x) => Object.keys(x.prog.nl.st).sort())),
     phone: async () => { const s = await P.st(); return Object.keys((((s || {}).prog || {}).nl || {}).st || {}).sort(); },
     cloudWords: async (n) => { const d = await cloud.get(uid[n]); return d ? Object.keys(((JSON.parse(d.s).prog || {}).nl || {}).st || {}).sort() : null; },
     /* the learned words of a person, however they were answered */
@@ -76,9 +81,64 @@ const tests = {
     const h = await setup(x, { anna: A9(), bob: B3() }); await h.signIn('anna'); await h.P.p.evaluate(() => window.WTFB.out()); await wait(600); await h.P.open(); eq(await h.phone(), keys('a', 9), 'phone without a session'); const a = await h.learn(1);
     await h.signIn('bob'); eq([await h.phone(), await h.cloudWords('bob')], [keys('b', 3), keys('b', 3)], 'Bob'); await h.signOut(); await h.signIn('anna'); eq([await h.phone(), await h.cloudWords('anna')], [a, a], 'Anna');
   },
-  'Progress made without an account joins the account that signs in, once': async (x) => {
-    const h = await setup(x, { anna: A9(), bob: B3() }, null, state(words('g', 2, { m: SEC }))); await h.signIn('bob'); const b = keys('b', 3).concat(keys('g', 2)); eq([await h.phone(), await h.cloudWords('bob')], [b, b], 'Bob');
-    await h.signOut(); await h.signIn('anna'); eq([await h.phone(), await h.cloudWords('anna')], [keys('a', 9), keys('a', 9)], 'Anna');
+  'Question, yes: progress made without an account is added once': async (x) => {
+    const h = await setup(x, { anna: A9(), bob: B3() }, null, state(words('g', 2, { m: SEC }))); await h.signIn('bob'); eq(await h.cloudWords('bob'), keys('b', 3), 'cloud before the answer'); await h.reply(true);
+    const b = keys('b', 3).concat(keys('g', 2)); eq([await h.phone(), await h.cloudWords('bob'), await h.free()], [b, b, []], 'Bob, left on the phone'); await h.P.open(); eq(await h.asked(), false, 'asked again');
+    await h.signOut(); await h.signIn('anna'); eq(await h.asked(), false, 'Anna is asked'); eq([await h.phone(), await h.cloudWords('anna')], [keys('a', 9), keys('a', 9)], 'Anna');
+  },
+  'Question, no: Bob gets nothing of what Anna left in the old version; Anna gets everything back': async (x) => {
+    const left = A9(); Object.assign(left.prog.nl.st, words('aa', 2)); const h = await setup(x, { anna: A9(), bob: B3() }, null, left); await h.signIn('bob'); notAnna(JSON.parse((await h.cloud.get(h.uid.bob)).s), 'Bob in the cloud before the answer'); await h.reply(false);
+    const s = await h.P.st(); notAnna(s, 'Bob on the phone'); eq([await h.phone(), s.nick, count(s.days), s.maxCombo || 0, (s.prem || {}).until, count(s.ach || {})], [keys('b', 3), 'Bob', 0, 0, undefined, 0], 'Bob: words, nickname, days, combo, premium, achievements');
+    const b = await h.learn(1); await h.P.pushed(); eq(await h.cloudWords('bob'), b, 'Bob in the cloud'); notAnna(JSON.parse((await h.cloud.get(h.uid.bob)).s), 'Bob in the cloud'); eq(await h.free(), [keys('a', 9).concat(keys('aa', 2)).sort()], 'kept on the phone');
+    await h.signOut(); eq(await h.phone(), [], 'after signing out'); await h.signIn('anna'); await h.reply(true); const all = keys('a', 9).concat(keys('aa', 2)).sort(), a = await h.P.st(); eq([await h.phone(), await h.cloudWords('anna'), await h.free()], [all, all, []], 'Anna');
+    eq([a.star.nl, a.mine.nl.length, a.nick, a.days[DAY].c, !!a.prem.until], [{ a1: 1 }, 1, 'Anna', 9, true], 'Anna: star, own words, nickname, cards, premium');
+  },
+  'Question, no answer: nothing is saved, it is asked again after reopening': async (x) => {
+    const h = await setup(x, { bob: B3() }, null, A9()); await h.signIn('bob'); eq(await h.asked(), true, 'asked'); await wait(5000); await h.P.visible(false); await h.P.visible(true); eq(await h.cloudWords('bob'), keys('b', 3), 'cloud'); eq((await h.cloud.get(h.uid.bob)).n, 3, 'saves');
+    await h.P.open(); if (FB) await wait(1500); eq(await h.asked(), true, 'asked after reopening'); await h.reply(false); eq([await h.phone(), await h.cloudWords('bob')], [keys('b', 3), keys('b', 3)], 'Bob');
+  },
+  'Question, signing in again: asked at every sign-in, not when the app is opened; nothing piles up': async (x) => {
+    const h = await setup(x, { bob: B3() }, null, A9());
+    for (let i = 0; i < 3; i++) { await h.signIn('bob'); await h.reply(false); await h.P.open(); eq([await h.asked(), await h.phone(), await h.free()], [false, keys('b', 3), [keys('a', 9)]], 'round ' + i); await h.signOut(); }
+    eq(await h.cloudWords('bob'), keys('b', 3), 'Bob in the cloud');
+  },
+  'Question, new account: refusal starts from zero': async (x) => {
+    const h = await setup(x, {}, null, A9()); await h.signIn('bob'); await h.reply(false); eq([await h.phone(), await h.cloudWords('bob')], [[], []], 'Bob'); notAnna(JSON.parse((await h.cloud.get(h.uid.bob)).s), 'Bob in the cloud');
+  },
+  'Question for each left progress separately': async (x) => {
+    const h = await setup(x, { anna: A9(), bob: B3() }, null, state(words('g', 2, { m: SEC }))); await h.signIn('bob'); await h.reply(false); await h.signOut();
+    await h.P.p.evaluate(([k, s]) => localStorage.setItem(k, s), [KEY, JSON.stringify(state(words('k', 3, { m: SEC })))]); await h.P.open();
+    await h.signIn('anna'); await h.reply(true, 300); await h.reply(false); const a = keys('a', 9).concat(keys('k', 3)); eq([await h.phone(), await h.cloudWords('anna'), await h.free()], [a, a, [keys('g', 2)]], 'Anna, left on the phone');
+    await h.signOut(); await h.signIn('bob'); await h.reply(true); eq([await h.cloudWords('bob'), await h.free()], [keys('b', 3).concat(keys('g', 2)), []], 'Bob');
+  },
+  'Question answered without internet: yes and no both work and are saved later': async (x) => {
+    const h = await setup(x, { anna: A9(), bob: B3() }, null, state(words('g', 2, { m: SEC }))); await h.signIn('bob'); h.P.offline = true; await h.reply(false); eq([await h.phone(), await h.free()], [[], [keys('g', 2)]], 'no: phone, kept'); eq(await h.cloudWords('bob'), keys('b', 3), 'cloud');
+    h.P.offline = false; await h.P.open(); if (FB) await wait(1500); eq(await h.phone(), keys('b', 3), 'Bob online'); await h.signOut();
+    await h.signIn('anna'); h.P.offline = true; await h.reply(true); eq(await h.phone(), keys('g', 2), 'yes: phone'); eq(await h.cloudWords('anna'), keys('a', 9), 'cloud'); h.P.offline = false; await h.P.open(); if (FB) await wait(1500);
+    const a = keys('a', 9).concat(keys('g', 2)); eq([await h.phone(), await h.cloudWords('anna'), await h.free()], [a, a, []], 'Anna online');
+  },
+  'Question also for a star, premium or statistics alone; no question on a new phone': async (x) => {
+    for (const extra of [{ star: { nl: { a1: 1 } } }, { prem: { until: Date.now() + 9e8 } }, { days: { [DAY]: { c: 3, ok: 3 } } }, { nick: 'Anna' }]) {
+      const h = await setup(x, { bob: B3() }, null, state({}, extra)); await h.signIn('bob'); await h.reply(false); const s = await h.P.st(); eq([count((s.star || {}).nl || {}), (s.prem || {}).until, count(s.days), s.nick], [0, undefined, 0, 'Bob'], Object.keys(extra)[0]);
+    }
+    const n = await setup(x, { bob: B3() }); await n.signIn('bob'); eq([await n.asked(), await n.phone()], [false, keys('b', 3)], 'new phone');
+  },
+  'Question, phone memory is full: a refusal deletes nothing and adds nothing': async (x) => {
+    const h = await setup(x, { bob: B3() }, null, A9()); await h.signIn('bob'); await h.P.p.evaluate(() => { const f = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (/wt-free/.test(k)) throw new Error('full'); return f.call(this, k, v); }; });
+    await h.reply(false); eq([await h.phone(), await h.cloudWords('bob')], [keys('a', 9), keys('b', 3)], 'phone, Bob in the cloud'); eq(await h.P.p.evaluate(() => document.getElementById('acctOut').hidden), true, 'Bob is signed out');
+  },
+  'Question in all 14 languages': async (x) => {
+    const site = path.resolve(process.argv[2] || path.join(__dirname, '..')), en = ['Add this progress to the account?', 'There is progress on this device that was made without an account.', 'If you say no, it stays on this device and does not get into this account. We will ask again at the next sign-in.', 'Yes, add it', "No, don't add it"], seen = {};
+    const h = await setup(x, { bob: B3() }, null, A9()); await h.P.p.setViewportSize({ width: 320, height: 568 }); await h.signIn('bob');
+    for (const c of ['en', 'ru', 'uk', 'nl', 'de', 'es', 'fr', 'pt', 'it', 'pl', 'tr', 'ar', 'zh', 'hu']) {
+      const d = c === 'en' ? null : JSON.parse(fs.readFileSync(path.join(site, 'i18n', c + '.json'), 'utf8')); await h.P.p.evaluate(([k, s]) => localStorage.setItem(k, s), [KEY, JSON.stringify(Object.assign(A9(), { native: c }))]); await h.P.open(); if (FB) await wait(1500);
+      const r = await h.P.p.evaluate(() => { const q = (s) => document.querySelector('#ownAsk ' + s).textContent, b = document.querySelector('#ownAsk .mpbox'), in1 = (id) => { const e = document.getElementById(id), z = e.getBoundingClientRect(); return z.left >= 0 && z.right <= innerWidth && z.bottom <= innerHeight && e.scrollWidth <= e.clientWidth + 1 && document.elementFromPoint(z.left + z.width / 2, z.top + z.height / 2) === e; };
+        return { shown: !document.getElementById('ownAsk').hidden, t: [q('#ownQ'), q('span'), q('small'), q('#ownYes'), q('#ownNo')], list: q('#ownList'), fits: b.scrollWidth <= b.clientWidth && in1('ownYes') && in1('ownNo') }; });
+      if (process.env.SHOTS) await h.P.p.screenshot({ path: path.join(process.env.SHOTS, c + '.png') });
+      eq(r.shown, true, c + ' shown'); eq(r.t, en.map((k) => (d ? d[k] : k)), c); eq(r.fits, true, c + ' buttons are on the screen'); if (!r.list.includes(d ? d['Words: {0}'].replace('{0}', '10') : 'Words: 10')) throw new Error(c + ' list: ' + r.list);
+      r.t.forEach((t, i) => { if (!t || (d && t === en[i])) throw new Error(c + ' not translated: ' + en[i]); }); seen[r.t[0]] = 1;
+    }
+    eq(count(seen), 14, 'different questions');
   },
   'Phone updated from an older version while signed in': async (x) => {
     const h = await setup(x, { anna: A9(), bob: B3() }); const old = JSON.stringify({ uid: h.uid.anna, mt: T + 1000, st: T - 9e6 }), s = A9(); Object.assign(s.prog.nl.st, words('o', 2));

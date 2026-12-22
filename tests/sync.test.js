@@ -104,7 +104,7 @@ const tests = {
   },
   'Reset before signing in does not erase the account': async ({ cloud, dev, cw }) => {
     await cloud.set('U1', { s: JSON.stringify(state(words('x', 12))), t: T, v: 1, n: 3 }); const st = state(words('n', 2, { m: SEC })); st.prog.nl.r = SEC - 5; st.rs = SEC - 9;
-    const A = await dev(st, { pend: 1, mt: T }); await A.open(); eq([count(await A.prog()), count(await cw())], [14, 14], 'words');
+    const A = await dev(st, { pend: 1, mt: T }); await A.open(); await A.click('#ownYes'); await wait(FB ? 2500 : 1200); eq([count(await A.prog()), count(await cw())], [14, 14], 'words');
   },
   'Removing a star or an own word is saved when nobody else changed the account': async ({ cloud, dev }) => {
     const st = state(words('x', 5), { star: { nl: { x1: 1 } }, mine: { nl: [{ id: 'm1', w: 'huisje', tr: 'домик' }] } }); await cloud.set('U1', { s: JSON.stringify(st), t: T, v: 1, n: 3 });
