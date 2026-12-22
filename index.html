@@ -1218,7 +1218,7 @@
       var gl = splitGl(ed[r[0]] !== undefined ? ed[r[0]] : orig);
       if (!gl.length) return;
       var acc = mkAcc(gl);
-      out.push({ orig: orig, edited: ed[r[0]] !== undefined, id: r[0], w: r[0], en: S.target === 'en' ? r[0] : String(r[2] || '').split(';')[0], lv: r[1], gl: gl, acc: acc, ro: r[4] || '', alt: r[5] || '', tp: String(r[7] || 'other').split(',') });
+      out.push({ orig: orig, edited: ed[r[0]] !== undefined, id: r[0], w: r[0], en: S.target === 'en' ? r[0] : String(r[2] || '').split(';')[0], enAll: String(r[2] || '').split(';').join(' '), lv: r[1], gl: gl, acc: acc, ro: r[4] || '', alt: r[5] || '', tp: String(r[7] || 'other').split(',') });
     });
     (S.mine[S.target] || []).forEach(function (m) {
       var gl = splitGl(m.tr, true); if (!gl.length || !m.w) return;
@@ -2511,7 +2511,7 @@
     if (f.indexOf('lv:') === 0 && w.lv !== f.slice(3)) return false;
     if ((f === 'star' || f === 'mine' || f.indexOf('g:') === 0) && !inTp(w, f)) return false;
     var q = norm($('wSearch').value);
-    if (q && norm(w.w).indexOf(q) < 0 && norm(w.gl.join(' ')).indexOf(q) < 0 && (!w.ro || norm(w.ro).indexOf(q) < 0)) return false;
+    if (q && norm(w.w).indexOf(q) < 0 && norm(w.gl.join(' ')).indexOf(q) < 0 && (!w.ro || norm(w.ro).indexOf(q) < 0) && (!w.enAll || norm(w.enAll).indexOf(q) < 0)) return false;
     return true;
   }
   function renderWords() {
