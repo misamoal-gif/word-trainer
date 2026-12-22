@@ -725,7 +725,7 @@
     <div class="mpbox" role="dialog" aria-modal="true" aria-labelledby="ownQ">
       <h2 class="q" id="ownQ" dir="auto">Add this progress to the account?</h2>
       <b id="ownWho" translate="no"></b>
-      <span dir="auto">There is progress on this device that was made without an account.</span>
+      <span id="ownWhy" dir="auto">There is progress on this device that was made without an account.</span>
       <div id="ownList"></div>
       <small dir="auto">If you say no, it stays on this device and does not get into this account. We will ask again at the next sign-in.</small>
       <button type="button" class="primary" id="ownYes">Yes, add it</button>
@@ -3211,7 +3211,7 @@
   function freshState() { return { native: S.native, skin: S.skin, sfx: S.sfx, auto: S.auto, voice: S.voice }; }
   /* before the owner changes: keep what the cloud does not have yet. false = no room, so nothing may be removed */
   function setAside() {
-    var o = owner(); if (!o || (SY.uid === o && (SY.mt || 0) <= (SY.st || 0))) return true;
+    var o = owner(); if (!o || (SY.uid === o && SY.v === 2 && (SY.mt || 0) <= (SY.st || 0))) return true;
     var y = JSON.parse(JSON.stringify(SY)); y.own = o; delete y.bye;
     try { localStorage.setItem(ACCK + o, JSON.stringify({ s: S, y: y })); return true; } catch (e) { return false; }
   }
@@ -3228,29 +3228,35 @@
     var o = owner(); if (o === u.uid) return false;
     var list = stored(FREEK), yes = [], no = [], i = 0, me = asking = {};
     list = (!o && hasData(S) ? [S] : []).concat(Array.isArray(list) ? list : []);
-    if (!list.length) return settle(u, yes, no);
+    if (!list.length) { asking = null; return settle(u, yes, no); }
     SY.pend = 1; sySave(); /* app closed without an answer: ask again when it is opened */
     var next = function () {
       if (asking !== me || gone) return;
-      if (i === list.length) { $('ownAsk').hidden = true; if (!settle(u, yes, no)) session(u); return; }
-      var x = list[i], box = $('ownList'); box.textContent = ''; $('ownWho').textContent = u.email || '';
-      LANGS.forEach(function (l) {
-        var n = Object.keys(objs((objs(x.prog)[l.code] || {}).st)).filter(function (k) { return k.indexOf('my:') !== 0; }).length + (objs(x.mine)[l.code] || []).length;
-        if (n) { var d = document.createElement('div'); d.dir = 'auto'; d.textContent = (FLAG[l.code] || '') + ' ' + l.name + ' · Words: ' + n; box.appendChild(d); }
-      });
-      $('ownYes').onclick = function () { yes.push(x); i++; next(); };
-      $('ownNo').onclick = function () { no.push(x); i++; next(); };
-      $('ownAsk').hidden = false;
+      if (i === list.length) { asking = null; $('ownAsk').hidden = true; if (!settle(u, yes, no)) session(u); return; }
+      var x = list[i];
+      askBox(u, x, true, function (ok) { (ok ? yes : no).push(x); i++; next(); });
     };
     next();
     return true;
   }
+  /* free = the progress was made without an account; otherwise it is this account's own, but the cloud does not have it */
+  function askBox(u, x, free, answer) {
+    var box = $('ownList'); box.textContent = ''; $('ownWho').textContent = u.email || ''; $('ownWhy').hidden = !free;
+    LANGS.forEach(function (l) {
+      var n = Object.keys(objs((objs(x.prog)[l.code] || {}).st)).filter(function (k) { return k.indexOf('my:') !== 0; }).length + (objs(x.mine)[l.code] || []).length;
+      if (n) { var d = document.createElement('div'); d.dir = 'auto'; d.textContent = (FLAG[l.code] || '') + ' ' + l.name + ' · Words: ' + n; box.appendChild(d); }
+    });
+    $('ownYes').onclick = function () { answer(true); };
+    $('ownNo').onclick = function () { answer(false); };
+    $('ownAsk').hidden = false;
+  }
   /* the phone now belongs to u: its own unsent changes + accepted progress; refused progress is kept. true = reload */
   function settle(u, yes, no) {
     var o = owner(), slot = stored(ACCK + u.uid), old = localStorage.getItem(FREEK);
-    if (!o && !slot && !no.length && (yes.length ? yes.length === 1 && yes[0] === S : true)) { SY.own = u.uid; sySave(); return false; }
+    if (!o && !slot && !no.length && (yes.length ? yes.length === 1 && yes[0] === S : true)) { SY.own = u.uid; SY.re = 1; sySave(); return false; }
     var parts = (slot ? [slot.s] : []).concat(yes), s = parts.shift() || freshState(), y = slot ? slot.y : { own: u.uid };
     parts.forEach(function (x) { s = mergeState(s, sameResets(x, s)); });
+    y.re = 1;
     if (yes.length) y.mt = Math.max(Date.now(), (y.mt || 0) + 1, (y.st || 0) + 1);
     try {
       if (!setAside()) throw 0;
@@ -3283,7 +3289,7 @@
     if (window.WTFB) { fbHook(window.WTFB); return Promise.resolve(window.WTFB); }
     if (fbLoading) return fbLoading;
     fbLoading = new Promise(function (ok, no) {
-      var sc = document.createElement('script'); sc.src = 'fb.js?v=56'; sc.async = true;
+      var sc = document.createElement('script'); sc.src = 'fb.js?v=59'; sc.async = true;
       sc.onload = function () { if (window.WTFB) ok(window.WTFB); else { fbLoading = null; no({ code: 'load' }); } };
       sc.onerror = function () { fbLoading = null; no({ code: 'auth/network-request-failed' }); };
       document.head.appendChild(sc);
@@ -3295,7 +3301,7 @@
     f.redirectResult();
     f.onUser(function (u) {
       if (gone) return;
-      asking = null; $('ownAsk').hidden = true;
+      asking = said = null; $('ownAsk').hidden = true;
       if (!u || !takeOver(u)) session(u);
     });
   }
@@ -3314,12 +3320,23 @@
   var syncQ = Promise.resolve();
   function cloudPush(boot) { return (syncQ = syncQ.then(function () { return cloudRun(boot === true); })); }
   function cloudRun(boot) {
-    var u = fbUser, out = null; if (!u || gone || owner() !== u.uid || !window.WTFB || !WTFB.sync) return Promise.resolve();
+    var u = fbUser, out = null; if (!u || gone || asking || owner() !== u.uid || !window.WTFB || !WTFB.save) return Promise.resolve();
     clearTimeout(pushT);
-    return WTFB.sync(u.uid, function (d) { out = syncStep(d, u.uid, boot); return out.doc; }).then(function () {
+    var move = SY.uid === u.uid && SY.v !== 2, was = S, re = SY.re, yes = said && said.uid === u.uid ? said.yes : undefined;
+    return WTFB.save(u.uid, move, function (d, old) { out = move ? moveStep(d, old, u.uid, yes) : syncStep(d, old, u.uid, boot, yes); return out.doc || null; }).then(function () {
+      /* the first save to the new place counts only after it has been read back */
+      return move && !out.ask ? WTFB.read(u.uid).then(function (d) { if (!d || !(+d.n >= out.n)) throw 0; }) : 0;
+    }).then(function () {
       if (fbUser !== u || gone) return;
+      if (out.ask) {
+        var me = asking = {};
+        askBox(u, out.ask, false, function (ok) { if (asking !== me || gone) return; asking = null; $('ownAsk').hidden = true; said = { uid: u.uid, yes: ok }; cloudPush(true); });
+        return;
+      }
       var next = out.next, clean = (SY.mt || 0) === out.mt, reload = false;
+      if (move && !clean) { cloudPush(boot); return; } /* a card was answered meanwhile: compare again, nothing on the phone has changed yet */
       if (next) {
+        if (move) putAside(u.uid, was, next, yes === false ? out.asked : null);
         var same = JSON.stringify(next) === JSON.stringify(S);
         reload = !same && (boot || (+next.rs || 0) > (+S.rs || 0) || !hasProgress(S));
         if (!clean) next = mergeState(SY.uid === u.uid ? S : sameResets(S, next), next); /* a card was answered while the request was running */
@@ -3327,9 +3344,11 @@
         S = next; WV++; cache = { key: '', list: [] };
         keep();
       }
-      SY.uid = u.uid; SY.n = out.n; SY.st = out.t; SY.mt = clean ? out.t : Math.max(SY.mt || 0, out.t + 1);
+      SY.uid = u.uid; SY.v = 2; SY.n = out.n; SY.st = out.t; SY.mt = clean ? out.t : Math.max(SY.mt || 0, out.t + 1); delete SY.re;
       if (reload) SY.got = 1;
       sySave(); setAcct();
+      if (yes && re) dropAside(u.uid);
+      said = null;
       if (next && !reload) {
         if (!$('menu').hidden) { var y = window.scrollY; showMenu(); window.scrollTo(0, y); }
         else if (!$('study').hidden) renderStats();
@@ -3337,27 +3356,122 @@
       return (out.doc ? Promise.resolve().then(refReport).then(lgPush) : Promise.resolve()).then(function () { if (reload) location.reload(); });
     }).catch(function () { setAcct(); }); /* offline: the changes stay marked as unsaved and go with the next sync */
   }
-  /* d = cloud document or null. n = its save counter; documents from app versions before v56 have only the time t.
-     Returns doc = what to write (null: nothing), next = new state for this phone (null: keep it). */
-  function syncStep(d, uid, boot) {
-    var cloud = null; try { cloud = d && d.s ? JSON.parse(d.s) : null; } catch (e) {}
-    if (!cloud || typeof cloud !== 'object') cloud = null;
-    var mine = SY.uid === uid, dn = (d && +d.n) || 0, dt = (d && +d.t) || 0, next = null;
+  /* d = cloud document or null, n = its save counter. old = the frozen copy of app versions before v59 (read only while there
+     is no cloud document yet). Returns doc = what to write (null: nothing), next = new state for this phone (null: keep it). */
+  function parsed(d) { var x = null; try { x = d && d.s ? JSON.parse(d.s) : null; } catch (e) {} return x && typeof x === 'object' ? x : null; }
+  function cloudDoc(d, old, s) {
+    var n = ((d && +d.n) || 0) + 1, t = Math.max(Date.now(), ((d && +d.t) || (old && +old.t) || 0) + 1);
+    return { s: JSON.stringify(s), t: t, v: 2, n: n, from: d ? d.from : (old && old.t) || 0 };
+  }
+  function syncStep(d, old, uid, boot, yes) {
+    var cloud = parsed(d || old);
+    var mine = SY.uid === uid, dn = (d && +d.n) || 0, next = null, slot = null;
     var dirty = !mine || (SY.mt || 0) > (SY.st || 0);
     if (!cloud) dirty = dirty || boot;
     else {
-      if (!dn && (SY.n || !boot)) dirty = true; /* an old app version saved over it without looking */
-      if (!mine || (dn ? dn !== SY.n : dt !== (SY.st || 0))) {
+      if (!mine || dn !== SY.n) {
         next = cloud;
         if (dirty && (hasData(S) || (mine && S.rs))) {
           next = mergeState(mine ? S : sameResets(S, cloud), cloud);
         } else dirty = false;
       }
-      if (!dn) dirty = true; /* first save by the new version: adds the counter */
+      if (!dn) dirty = true;
     }
-    var t = Math.max(Date.now(), dt + 1);
-    return { next: next, mt: SY.mt || 0, n: dirty ? dn + 1 : dn, t: dirty ? t : dt,
-      doc: dirty ? { s: JSON.stringify(next || S), t: t, v: 1, n: dn + 1 } : null };
+    /* signed in again: offer what was refused before */
+    if (SY.re && yes !== false && (slot = refused(uid, next || S))) {
+      if (!yes) return { ask: slot };
+      next = mergeState(sameResets(slot, next || S), next || S); dirty = true;
+    }
+    var doc = dirty ? cloudDoc(d, old, next || S) : null;
+    return { next: next, mt: SY.mt || 0, n: doc ? doc.n : dn, t: doc ? doc.t : (d && +d.t) || 0, doc: doc };
+  }
+
+  /* ---------- the move from users/{uid} to progress/{uid} (v59) ----------
+     App versions up to v58 replaced each other's copies, so on the first sync with this version the phone and the cloud are
+     compared. The old cloud copy is never changed. Nothing on the phone changes until the new copy is saved and read back;
+     if anything breaks off before that, the same comparison simply runs again. */
+  var ASIDEK = 'wt-old:', said = null; /* said = the answer to the question about this account's own progress */
+  function moveStep(d, old, uid, yes) {
+    var cloud = parsed(d || old), dirty = (SY.mt || 0) > (SY.st || 0), same = !!old && (+old.t || 0) === (SY.st || 0);
+    var next = null, f = null, slot = null, doc = null, own = null;
+    if (cloud && (d || !same)) {
+      f = compare(cloud, parsed(old), same, dirty);
+      own = f.ask; slot = SY.re ? refused(uid, cloud) : null;
+      if (slot) f.ask = f.ask ? mergeState(f.ask, sameResets(slot, f.ask)) : slot;
+      if (f.ask && yes === undefined) return { ask: f.ask };
+      next = cloud;
+      if (dirty && f.auto && (hasData(f.auto) || f.auto.rs)) next = mergeState(f.auto, next);
+      if (f.ask && yes) next = mergeState(sameResets(f.ask, next), next);
+    }
+    if (!d || (next && next !== cloud)) doc = cloudDoc(d, old, next || S);
+    return { next: next, asked: own, mt: SY.mt || 0, n: doc ? doc.n : +d.n || 0, t: doc ? doc.t : +d.t || 0, doc: doc };
+  }
+  /* What of this phone belongs in the cloud copy C? O = the old cloud copy, same = this phone's last sync was with exactly O.
+     auto = joined without asking; ask = progress that only the person can judge: words the cloud lost (or that were reset on
+     purpose: v54 does not say which), and answers given with an old version after a reset it had not heard of. */
+  function compare(C, O, same, dirty) {
+    var a = JSON.parse(JSON.stringify(S)), x = { prog: {}, mine: {}, groups: {}, star: {} }, lost = false, late = false;
+    var has = function (s, l) { return objs((objs(objs(s).prog)[l] || {}).st); };
+    a.prog = objs(a.prog);
+    Object.keys(a.prog).forEach(function (l) {
+      var pr = a.prog[l] || {}, st = objs(pr.st), cs = has(C, l), os = has(O, l), n = 0, miss = 0, cut = {};
+      var R = Math.max(+C.rs || 0, +(objs(C.prog)[l] || {}).r || 0), after = (SY.mt || 0) > R * 1000;
+      if (R > Math.max(+a.rs || 0, +pr.r || 0)) {
+        Object.keys(st).forEach(function (k) {
+          var e = st[k]; if (e.m) return; /* answered with this version: its time is known */
+          if (dirty && after && !cs[k] && JSON.stringify(e) !== JSON.stringify(os[k])) cut[k] = e;
+          delete st[k];
+        });
+        if (Object.keys(cut).length) { x.prog[l] = { t: pr.t, st: cut }; late = true; }
+      } else Object.keys(st).forEach(function (k) {
+        if (k.indexOf('my:') === 0) return;
+        n++; if (!cs[k] && !st[k].m) miss++;
+      });
+      if (!same && (dirty ? miss * 2 > n : miss)) lost = true; /* a few missing words are unsent answers; most of them are not */
+    });
+    if ((+C.rs || 0) > (+a.rs || 0) && dirty && (SY.mt || 0) > C.rs * 1000) { /* own words added after a full reset */
+      var N = without(without(a, C), objs(O)); x.mine = N.mine; x.groups = N.groups;
+      if (hasProgress({ mine: x.mine })) late = true;
+    }
+    if (lost) { /* everything waits for the answer, except what was answered with this version */
+      var known = { rs: a.rs, prog: {} };
+      Object.keys(a.prog).forEach(function (l) {
+        var pr = a.prog[l] || {}, st = objs(pr.st); known.prog[l] = { t: pr.t, r: pr.r, st: {} };
+        Object.keys(st).forEach(function (k) { if (st[k].m) { known.prog[l].st[k] = st[k]; delete st[k]; } });
+      });
+      x = late ? mergeState(without(a, C), sameResets(x, a)) : without(a, C); a = known;
+    }
+    return { auto: a, ask: lost || late ? x : null };
+  }
+  /* the part of x that C does not have */
+  function without(x, C) {
+    var o = JSON.parse(JSON.stringify(x)), ids = function (k, l) { var h = {}; (objs(C[k])[l] || []).forEach(function (z) { h[z.id] = 1; }); return h; };
+    o.prog = objs(o.prog);
+    Object.keys(o.prog).forEach(function (l) {
+      var st = objs((o.prog[l] || {}).st), cs = objs((objs(C.prog)[l] || {}).st); Object.keys(st).forEach(function (k) { if (cs[k]) delete st[k]; });
+    });
+    ['mine', 'groups'].forEach(function (k) { o[k] = objs(o[k]); Object.keys(o[k]).forEach(function (l) { var h = ids(k, l); o[k][l] = (o[k][l] || []).filter(function (z) { return !h[z.id]; }); }); });
+    return o;
+  }
+  /* what did not get into the account stays on this phone, marked with the account: [{s: the phone's state, x: refused part}] */
+  function putAside(uid, s, next, x) {
+    var left = !!x, list = stored(ASIDEK + uid), rank = function (e) { return e.s === 'done' ? 1000 : (+e.lv || 0) + 1; };
+    Object.keys(objs(s.prog)).forEach(function (l) {
+      var st = objs((s.prog[l] || {}).st), ns = objs((objs(next.prog)[l] || {}).st);
+      Object.keys(st).forEach(function (k) { if (!ns[k] || (!st[k].m && !ns[k].m && rank(st[k]) > rank(ns[k]))) left = true; });
+    });
+    if (!left && !hasProgress({ mine: without(s, next).mine })) return;
+    list = Array.isArray(list) ? list : []; var item = { s: s }; if (x) item.x = x;
+    if (list.some(function (o) { return JSON.stringify(o) === JSON.stringify(item); })) return;
+    localStorage.setItem(ASIDEK + uid, JSON.stringify(list.concat(item))); /* no room: throws, and the phone keeps everything as it was */
+  }
+  function refused(uid, C) {
+    var x = null; (stored(ASIDEK + uid) || []).forEach(function (o) { if (o.x) x = x ? mergeState(x, sameResets(o.x, x)) : o.x; });
+    x = x && without(x, C); return x && hasProgress(x) ? x : null;
+  }
+  function dropAside(uid) { /* accepted */
+    var list = (stored(ASIDEK + uid) || []).filter(function (o) { return !o.x; });
+    try { if (list.length) localStorage.setItem(ASIDEK + uid, JSON.stringify(list)); else localStorage.removeItem(ASIDEK + uid); } catch (e) {}
   }
   function hasProgress(x) {
     var n = 0;
@@ -3499,13 +3613,13 @@
     var periods = ['d' + dayKey()], d = new Date();
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
     for (var i = 0; i < 8; i++) { periods.push(dayKey(d)); d.setDate(d.getDate() - 7); }
-    clearTimeout(pushT);
-    f.wipe(u.uid, S.ref && S.ref.by, periods).then(function () { return f.delUser(); }).then(function () {
+    /* first bring the phone up to date: if the account cannot be deleted after its data, nothing is lost */
+    cloudPush().then(function () { clearTimeout(pushT); return f.wipe(u.uid, S.ref && S.ref.by, periods); }).then(function () { return f.delUser(); }).then(function () {
       gone = true;
-      try { localStorage.removeItem(KEY); localStorage.removeItem(SYNCK); localStorage.removeItem(ACCK + u.uid); } catch (e) {}
+      try { localStorage.removeItem(KEY); localStorage.removeItem(SYNCK); localStorage.removeItem(ACCK + u.uid); localStorage.removeItem(ASIDEK + u.uid); } catch (e) {}
       location.reload();
     }, function (e) {
-      btn.disabled = false;
+      btn.disabled = false; cloudPush(true); /* the account stays, so its progress must be in the cloud again */
       delMsg(e && e.code === 'auth/requires-recent-login' ? 'For safety, sign out, sign in again and then delete the account.' : 'Could not delete. Check your connection and try again.');
     });
   });

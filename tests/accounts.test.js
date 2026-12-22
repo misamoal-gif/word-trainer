@@ -31,6 +31,11 @@ async function setup({ cloud, dev }, progress, opt, first) {
     learn: async (n) => { await P.answer(n); return h.phone(); } };
   return h;
 }
+const cutPhone = async (x) => {
+  const h = await setup(x, { bob: B3() }); await h.cloud.set(h.uid.anna, { s: JSON.stringify(state(words('a', 5))), t: T, v: 1 });
+  await h.P.p.evaluate(([k, s, y]) => { localStorage.setItem(k, s); localStorage.setItem('wt-sync', y); }, [KEY, JSON.stringify(state(words('a', 9))), JSON.stringify({ uid: h.uid.anna, mt: T - 5000, st: T - 5000 })]);
+  await h.P.open(); return h;
+};
 const A9 = () => state(words('a', 9, { m: SEC - 900 }), { days: { [DAY]: { c: 9, ok: 9, l: 9, ms: 9, tk: 0 } }, star: { nl: { a1: 1 } }, mine: { nl: [{ id: 'ma', w: 'annas', tr: 'Анна' }] }, groups: { nl: [{ id: 'ga', n: 'Anna', w: ['a1'] }] }, nick: 'Anna', prem: { until: Date.now() + 9e8 }, maxCombo: 33, ach: { a: 1 } });
 const B3 = () => state(words('b', 3, { m: SEC - 900 }), { nick: 'Bob' });
 const keys = (p, n) => Object.keys(words(p, n)).sort();
@@ -145,9 +150,24 @@ const tests = {
     await h.P.p.evaluate(([k, s, y]) => { localStorage.setItem(k, s); localStorage.setItem('wt-sync', y); }, [KEY, JSON.stringify(s), old]);
     await h.P.open(); await h.signIn('bob'); eq([await h.phone(), await h.cloudWords('bob')], [keys('b', 3), keys('b', 3)], 'Bob'); await h.signOut(); await h.signIn('anna'); eq(await h.cloudWords('anna'), keys('a', 9).concat(keys('o', 2)), 'Anna');
   },
+  /* an updated phone whose first sync finds a cloud copy cut by an old app version (users/{uid}, see move.test.js) */
+  'Old copy was cut: signing out before the answer keeps the phone\'s copy for Anna only': async (x) => {
+    const h = await cutPhone(x); h.P.fail = (w) => !!w; await h.signIn('anna'); eq([await h.asked(), await h.phone()], [false, keys('a', 9)], 'no connection to the cloud: question, phone'); await h.signOut(6000); eq(await h.phone(), [], 'after signing out');
+    h.P.fail = null; await h.signIn('bob'); eq([await h.asked(), await h.phone(), await h.cloudWords('bob')], [false, keys('b', 3), keys('b', 3)], 'Bob'); await h.signOut();
+    await h.signIn('anna'); await h.reply(true); eq([await h.phone(), await h.cloudWords('anna')], [keys('a', 9), keys('a', 9)], 'Anna'); eq(Object.keys(JSON.parse((await h.cloud.old(h.uid.anna)).s).prog.nl.st), keys('a', 5), 'old copy');
+  },
+  'Old copy was cut, refused: offered again at the next sign-in of Anna, never to Bob': async (x) => {
+    const h = await cutPhone(x); await h.signIn('anna'); await h.reply(false); eq([await h.phone(), await h.cloudWords('anna')], [keys('a', 5), keys('a', 5)], 'refused'); await h.P.open(); eq(await h.asked(), false, 'asked when the app is opened'); await h.signOut();
+    await h.signIn('bob'); eq([await h.asked(), await h.phone(), await h.cloudWords('bob')], [false, keys('b', 3), keys('b', 3)], 'Bob'); await h.signOut();
+    await h.signIn('anna'); await h.reply(false); await h.signOut(); await h.signIn('anna'); await h.reply(true); eq([await h.phone(), await h.cloudWords('anna')], [keys('a', 9), keys('a', 9)], 'accepted'); await h.signOut(); await h.signIn('anna'); eq([await h.asked(), await h.phone()], [false, keys('a', 9)], 'asked once more');
+  },
   'Deleting an account removes its data from the phone; the next account starts clean': async (x) => {
     const h = await setup(x, { anna: A9(), bob: B3() }); await h.signIn('anna'); await h.P.click('#delYes'); await wait(3000); notAnna(await h.P.p.evaluate(() => JSON.stringify(localStorage)), 'phone'); eq(await h.cloudWords('anna'), null, 'Anna in the cloud');
     await h.signIn('bob'); eq([await h.phone(), await h.cloudWords('bob')], [keys('b', 3), keys('b', 3)], 'Bob');
+  },
+  'Deleting an account that has an old copy: both copies and everything on the phone are gone': async (x) => {
+    const h = await cutPhone(x); await h.signIn('anna'); await h.reply(false); eq([!!await h.cloud.old(h.uid.anna), !!await h.cloud.now(h.uid.anna)], [true, true], 'before'); await h.P.click('#delYes'); await wait(FB ? 5000 : 3000);
+    eq([await h.cloud.old(h.uid.anna), await h.cloud.now(h.uid.anna)], [null, null], 'cloud'); eq(await h.P.p.evaluate(() => /"a\d"/.test(JSON.stringify(localStorage))), false, 'words left on the phone');
   },
   'Account changed in another tab': async (x) => {
     const h = await setup(x, { anna: A9(), bob: B3() }); await h.signIn('anna'); const t = await h.P.p.context().newPage(); await t.addInitScript(() => { window.name = 'accounts'; }); await t.goto(h.P.p.url()); await wait(2000);

@@ -29,8 +29,8 @@ const tests = {
     eq([count(await cw()), count(await B.prog())], [10, 10], 'words in cloud and on B: 5 old + 4 of A + 1 of B'); await A.open(); eq(count(await A.prog()), 10, 'A after reopening');
   },
   'Different words on two offline phones are all kept': async ({ cloud, dev, cw }) => {
-    await cloud.set('U1', { s: JSON.stringify(state(words('b', 20))), t: T, v: 1 });
-    const A = await dev(state(words('a', 30)), { uid: 'U1', mt: T + 1000, st: T - 9e6 }); await A.open();
+    await cloud.set('U1', { s: JSON.stringify(state(words('b', 20))), t: T, v: 1, n: 5 });
+    const A = await dev(state(words('a', 30)), { uid: 'U1', mt: T + 1000, st: T - 9e6, n: 3 }); await A.open();
     eq([count(await A.prog()), count(await cw())], [50, 50], 'words on phone and in cloud');
   },
   'Later mistake beats older higher progress; later progress beats older mistake': async ({ cloud, dev, cw }) => {
@@ -47,12 +47,12 @@ const tests = {
     const st = state(words('x', 5)); await cloud.set('U1', { s: JSON.stringify(st), t: T, v: 1 });
     const A = await dev(st, synced), B = await dev(st, synced); await A.open(); await B.open();
     A.offline = true; await A.answer(2); await A.pushed(); await B.answer(1, true); await B.pushed();
-    A.offline = false; await A.visible(true); const bad = Object.entries(await B.prog()).filter((e) => e[1].s === 'learn')[0][0], w = await cw();
+    A.offline = false; await A.visible(true); await wait(FB ? 2500 : 0); /* Firebase makes a pause after a failed try */ const bad = Object.entries(await B.prog()).filter((e) => e[1].s === 'learn')[0][0], w = await cw();
     eq(Object.keys(w).sort(), [...new Set(Object.keys(await A.prog()).concat(bad))].sort(), 'cloud'); if (count(w) < 7) throw new Error('answers lost: ' + count(w));
   },
   'Phone clock 10 minutes behind: nothing is lost': async ({ cloud, dev, cw }) => {
-    await cloud.set('U1', { s: JSON.stringify(state(words('x', 25))), t: T - 600e3, v: 1 });
-    const A = await dev(state(words('x', 5)), { uid: 'U1', mt: T + 1000, st: T }); await A.open(); eq([count(await cw()), count(await A.prog())], [25, 25], 'words');
+    await cloud.set('U1', { s: JSON.stringify(state(words('x', 25))), t: T - 600e3, v: 1, n: 5 });
+    const A = await dev(state(words('x', 5)), { uid: 'U1', mt: T + 1000, st: T, n: 3 }); await A.open(); eq([count(await cw()), count(await A.prog())], [25, 25], 'words');
     const S = await dev(null, { pend: 1 }, { clock: -600e3 }); await S.open(); await S.answer(1); await S.pushed(); const n = count(await S.prog()); await S.open();
     eq([n, count(await S.prog()), count(await cw())], [26, 26, 26], 'words after an answer on the slow phone');
   },
@@ -70,20 +70,15 @@ const tests = {
     eq([count(s.prog.nl.st), s.days[DAY].c, s.mine.nl.length, s.groups.nl.length, s.groups.nl[0].w.length, s.frz.n], [50, 30, 1, 1, 2, 1], 'words, cards, own words, groups, words in group, freezes left');
   },
   'Cards left before a word returns stay the same after joining': async ({ cloud, dev, cw }) => {
-    const c = state(words('x', 3)); c.prog.nl.t = 400; await cloud.set('U1', { s: JSON.stringify(c), t: T, v: 1 });
-    const a = state({ k: { s: 'learn', lv: 0, due: 16 } }); a.prog.nl.t = 10; const A = await dev(a, { uid: 'U1', mt: T + 1000, st: T - 9e6 }); await A.open();
+    const c = state(words('x', 3)); c.prog.nl.t = 400; await cloud.set('U1', { s: JSON.stringify(c), t: T, v: 1, n: 5 });
+    const a = state({ k: { s: 'learn', lv: 0, due: 16 } }); a.prog.nl.t = 10; const A = await dev(a, { uid: 'U1', mt: T + 1000, st: T - 9e6, n: 3 }); await A.open();
     const s = (await A.st()).prog.nl; eq([s.t, s.st.k.due], [400, 406], 'counter and due'); await A.open(); eq((await cw()).k.due, 406, 'due after another sync');
   },
   'Existing account: old document and old phone data are taken as they are': async ({ cloud, dev, cw }) => {
     const old = state(Object.assign(words('x', 8), { k: { s: 'learn', lv: 2, due: 70 } })); await cloud.set('U1', { s: JSON.stringify(old), t: T, v: 1 });
     const A = await dev(old, synced); await A.open(); eq(await cw(), old.prog.nl.st, 'cloud words'); eq(await A.prog(), old.prog.nl.st, 'phone words');
-    const d = await cloud.get('U1'); if (typeof d.s !== 'string' || !(d.t >= T) || d.v !== 1) throw new Error('old app versions could not read this document'); 
+    const d = await cloud.get('U1'); eq([d.v, d.n, d.from], [2, 1, T], 'new document'); eq(await cloud.old('U1'), { s: JSON.stringify(old), t: T, v: 1 }, 'old copy');
     const N = await dev(null, { pend: 1 }); await N.open(); eq(await N.prog(), old.prog.nl.st, 'new phone');
-  },
-  'A phone with the old app version overwrites the cloud: the updated phone restores it': async ({ cloud, dev, cw }) => {
-    const st = state(words('x', 5)); await cloud.set('U1', { s: JSON.stringify(st), t: T, v: 1 }); const A = await dev(st, synced); await A.open(); await A.answer(4); await A.pushed();
-    const o = JSON.parse(JSON.stringify(st)); o.prog.nl.st.z = { s: 'done' }; await cloud.set('U1', { s: JSON.stringify(o), t: Date.now() + 5000, v: 1 });
-    await A.visible(true); eq([count(await A.prog()), count(await cw())], [10, 10], 'words');
   },
   'Coming back to the app picks up the other phone and keeps the card on screen': async ({ cloud, dev }) => {
     const st = state(words('x', 5)); await cloud.set('U1', { s: JSON.stringify(st), t: T, v: 1 }); const A = await dev(st, synced), B = await dev(st, synced); await A.open(); await B.open();
