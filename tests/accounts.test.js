@@ -1,0 +1,104 @@
+/* Several accounts on one phone: nobody's progress may reach another account.
+     node tests/accounts.test.js [site folder]
+   With the real Firebase sign-in and database code on the local emulators (auth 9099, firestore 8089):
+     AUTH=1 FB=<bundle from emu_bundle.py auth> firebase emulators:exec --only auth,firestore --project demo-wt "node tests/accounts.test.js" */
+const { runTests, wait, words, state, eq, count, KEY, SEC, T, DAY, FB, OLD_PAGE } = require('./devices.js');
+const ACC = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/';
+let serial = 0;
+
+/* makes the accounts, puts their progress into the cloud and gives helpers for signing in and out through the app's own screens */
+async function setup({ cloud, dev }, progress, opt, first) {
+  const run = Date.now() + '-' + (++serial), mail = (n) => n + run + '@example.com', uid = {};
+  for (const n of ['anna', 'bob']) {
+    if (!FB) { uid[n] = mail(n); continue; }
+    const r = await fetch(ACC + 'accounts:signUp?key=x', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: mail(n), password: 'secret1', returnSecureToken: true }) });
+    uid[n] = (await r.json()).localId;
+  }
+  for (const n of Object.keys(progress)) await cloud.set(uid[n], { s: JSON.stringify(progress[n]), t: T, v: 1, n: 3 });
+  const P = await dev(first || state({}), null, Object.assign({ accounts: 1 }, opt)); await P.open();
+  const h = { P, uid, cloud,
+    type: (n) => P.p.evaluate(([e, f]) => { document.getElementById('acctEmail').value = e; document.getElementById('acctPass').value = 'secret1'; document.getElementById(f).click(); }, [mail(n), 'acctIn']),
+    signIn: async (n) => { await P.click('#acctBtn'); await wait(500); await h.type(n); await wait(FB ? 5000 : 3200); },
+    signOut: async (ms) => { await P.click('#acctOut'); await wait(ms || (FB ? 3000 : 1800)); },
+    phone: async () => { const s = await P.st(); return Object.keys((((s || {}).prog || {}).nl || {}).st || {}).sort(); },
+    cloudWords: async (n) => { const d = await cloud.get(uid[n]); return d ? Object.keys(((JSON.parse(d.s).prog || {}).nl || {}).st || {}).sort() : null; },
+    /* the learned words of a person, however they were answered */
+    learn: async (n) => { await P.answer(n); return h.phone(); } };
+  return h;
+}
+const A9 = () => state(words('a', 9, { m: SEC - 900 }), { days: { [DAY]: { c: 9, ok: 9, l: 9, ms: 9, tk: 0 } }, star: { nl: { a1: 1 } }, mine: { nl: [{ id: 'ma', w: 'annas', tr: 'Анна' }] }, groups: { nl: [{ id: 'ga', n: 'Anna', w: ['a1'] }] }, nick: 'Anna', prem: { until: Date.now() + 9e8 }, maxCombo: 33, ach: { a: 1 } });
+const B3 = () => state(words('b', 3, { m: SEC - 900 }), { nick: 'Bob' });
+const keys = (p, n) => Object.keys(words(p, n)).sort();
+const notAnna = (o, what) => { const t = JSON.stringify(o); if (/"a\d"|nna|"ma"|"ga"/.test(t)) throw new Error(what + ' has data of Anna: ' + t.slice(0, 200)); };
+
+const tests = {
+  'Anna signs out, Bob signs in: he gets only his own progress': async (x) => {
+    const h = await setup(x, { anna: A9(), bob: B3() }); await h.signIn('anna'); eq(await h.phone(), keys('a', 9), 'Anna on the phone');
+    await h.signOut(); notAnna(await h.P.p.evaluate(() => JSON.stringify(localStorage)), 'phone after signing out'); eq(await h.phone(), [], 'words after signing out');
+    await h.signIn('bob'); eq(await h.phone(), keys('b', 3), 'Bob on the phone'); const s = await h.P.st(); notAnna(s, 'Bob on the phone'); eq([s.nick, s.maxCombo || 0, count(s.days), (s.prem || {}).until], ['Bob', 0, 0, undefined], 'nickname, combo, days, premium');
+    const d = JSON.parse((await h.cloud.get(h.uid.bob)).s); notAnna(d, 'Bob in the cloud'); eq(await h.cloudWords('bob'), keys('b', 3), 'Bob in the cloud'); eq(await h.cloudWords('anna'), keys('a', 9), 'Anna in the cloud');
+  },
+  'Anna comes back after Bob: all her progress is there, both keep studying': async (x) => {
+    const h = await setup(x, { anna: A9(), bob: B3() }); await h.signIn('anna'); const a = await h.learn(2); eq(a.length, 11, 'Anna after 2 cards'); await h.signOut();
+    await h.signIn('bob'); const b = await h.learn(1); eq(b.length, 4, 'Bob after 1 card'); await h.signOut();
+    await h.signIn('anna'); eq(await h.phone(), a, 'Anna on the phone'); const s = await h.P.st(); eq([s.star.nl, s.mine.nl.length, s.nick, s.days[DAY].c], [{ a1: 1 }, 1, 'Anna', 11], 'star, own words, nickname, cards today');
+    eq([await h.cloudWords('anna'), await h.cloudWords('bob')], [a, b], 'cloud');
+  },
+  'New account on a phone where Anna was signed in starts from zero': async (x) => {
+    const h = await setup(x, { anna: A9() }); await h.signIn('anna'); await h.signOut(); await h.signIn('bob'); eq([await h.phone(), await h.cloudWords('bob')], [[], []], 'Bob'); notAnna(JSON.parse((await h.cloud.get(h.uid.bob)).s), 'Bob in the cloud');
+  },
+  'No internet at sign-out: unsent answers wait for Anna and never reach Bob': async (x) => {
+    const h = await setup(x, { anna: A9(), bob: B3() }); await h.signIn('anna'); h.P.offline = true; const a = await h.learn(3); eq(a.length, 12, 'Anna offline'); await h.signOut(6000); eq(await h.phone(), [], 'phone after signing out');
+    h.P.offline = false; await h.signIn('bob'); eq([await h.phone(), await h.cloudWords('bob')], [keys('b', 3), keys('b', 3)], 'Bob'); eq(await h.cloudWords('anna'), keys('a', 9), 'Anna in the cloud meanwhile'); await h.signOut();
+    await h.signIn('anna'); eq([await h.phone(), await h.cloudWords('anna')], [a, a], 'Anna again'); eq(await h.P.p.evaluate(() => Object.keys(localStorage).filter((k) => /wt-acct/.test(k)).length), 0, 'copies left on the phone');
+  },
+  'Unsent answers of Anna are joined with what she did on another phone meanwhile': async (x) => {
+    const h = await setup(x, { anna: A9(), bob: B3() }); await h.signIn('anna'); h.P.offline = true; const a = await h.learn(2); await h.signOut(6000); h.P.offline = false; await h.signIn('bob'); await h.signOut();
+    const c = A9(); Object.assign(c.prog.nl.st, words('t', 4, { m: SEC })); await h.cloud.set(h.uid.anna, { s: JSON.stringify(c), t: Date.now(), v: 1, n: 8 });
+    await h.signIn('anna'); eq(await h.cloudWords('anna'), a.concat(keys('t', 4)).sort(), 'cloud'); eq(count(await h.phone()), 15, 'phone');
+  },
+  'Quick switching: out and in again before anything has loaded': async (x) => {
+    const h = await setup(x, { anna: A9(), bob: B3() }, { slow: 600 });
+    const ready = async (sel) => { for (let i = 0; i < 80; i++) { if (await h.P.p.evaluate((s) => { const e = document.querySelector(s); return !!e && !e.hidden; }, sel).catch(() => false)) return; await wait(50); } throw new Error('not ready: ' + sel); };
+    for (const n of ['anna', 'bob', 'anna', 'bob']) {
+      await ready('#acctBtn'); await h.P.click('#acctBtn'); await wait(250); await h.type(n); await ready('#acctOut'); await h.P.click('#acctOut').catch(() => 0); await wait(120); await h.P.click('#acctOut').catch(() => 0);
+      for (let i = 0; i < 60; i++) { await wait(100); if (await h.P.p.evaluate(() => document.getElementById('acctOut').hidden && !JSON.parse(localStorage.getItem('wt-sync') || '{}').own).catch(() => false)) break; }
+      await wait(300);
+    }
+    await h.signIn('bob'); await wait(1500); eq([await h.phone(), await h.cloudWords('bob')], [keys('b', 3), keys('b', 3)], 'Bob'); eq(await h.cloudWords('anna'), keys('a', 9), 'Anna in the cloud');
+    await h.signOut(3500); await h.signIn('anna'); await wait(1500); eq(await h.phone(), keys('a', 9), 'Anna');
+  },
+  'Sign-out right after an answer, while saving is slow': async (x) => {
+    const h = await setup(x, { anna: A9(), bob: B3() }, { slow: 5000 }); await h.signIn('anna'); await wait(6000); const a = await h.learn(1); await h.signOut(6500); await h.signIn('bob'); await wait(5500);
+    eq([await h.phone(), await h.cloudWords('bob')], [keys('b', 3), keys('b', 3)], 'Bob'); await h.signOut(6500); await h.signIn('anna'); await wait(6000); eq([await h.phone(), await h.cloudWords('anna')], [a, a], 'Anna');
+  },
+  'Session ended by itself: progress stays for Anna, Bob does not get it': async (x) => {
+    const h = await setup(x, { anna: A9(), bob: B3() }); await h.signIn('anna'); await h.P.p.evaluate(() => window.WTFB.out()); await wait(600); await h.P.open(); eq(await h.phone(), keys('a', 9), 'phone without a session'); const a = await h.learn(1);
+    await h.signIn('bob'); eq([await h.phone(), await h.cloudWords('bob')], [keys('b', 3), keys('b', 3)], 'Bob'); await h.signOut(); await h.signIn('anna'); eq([await h.phone(), await h.cloudWords('anna')], [a, a], 'Anna');
+  },
+  'Progress made without an account joins the account that signs in, once': async (x) => {
+    const h = await setup(x, { anna: A9(), bob: B3() }, null, state(words('g', 2, { m: SEC }))); await h.signIn('bob'); const b = keys('b', 3).concat(keys('g', 2)); eq([await h.phone(), await h.cloudWords('bob')], [b, b], 'Bob');
+    await h.signOut(); await h.signIn('anna'); eq([await h.phone(), await h.cloudWords('anna')], [keys('a', 9), keys('a', 9)], 'Anna');
+  },
+  'Phone updated from an older version while signed in': async (x) => {
+    const h = await setup(x, { anna: A9(), bob: B3() }); const old = JSON.stringify({ uid: h.uid.anna, mt: T + 1000, st: T - 9e6 }), s = A9(); Object.assign(s.prog.nl.st, words('o', 2));
+    await h.P.p.evaluate(([k, s, y]) => { localStorage.setItem(k, s); localStorage.setItem('wt-sync', y); }, [KEY, JSON.stringify(s), old]);
+    await h.P.open(); await h.signIn('bob'); eq([await h.phone(), await h.cloudWords('bob')], [keys('b', 3), keys('b', 3)], 'Bob'); await h.signOut(); await h.signIn('anna'); eq(await h.cloudWords('anna'), keys('a', 9).concat(keys('o', 2)), 'Anna');
+  },
+  'Deleting an account removes its data from the phone; the next account starts clean': async (x) => {
+    const h = await setup(x, { anna: A9(), bob: B3() }); await h.signIn('anna'); await h.P.click('#delYes'); await wait(3000); notAnna(await h.P.p.evaluate(() => JSON.stringify(localStorage)), 'phone'); eq(await h.cloudWords('anna'), null, 'Anna in the cloud');
+    await h.signIn('bob'); eq([await h.phone(), await h.cloudWords('bob')], [keys('b', 3), keys('b', 3)], 'Bob');
+  },
+  'Account changed in another tab': async (x) => {
+    const h = await setup(x, { anna: A9(), bob: B3() }); await h.signIn('anna'); const t = await h.P.p.context().newPage(); await t.addInitScript(() => { window.name = 'accounts'; }); await t.goto(h.P.p.url()); await wait(2000);
+    await h.signOut(); await h.signIn('bob'); await wait(1500); await t.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); }); await wait(800);
+    eq([await h.phone(), await h.cloudWords('bob'), await h.cloudWords('anna')], [keys('b', 3), keys('b', 3), keys('a', 9)], 'phone, Bob, Anna');
+  },
+  'Phone memory is full: Anna loses nothing and Bob gets nothing of hers': async (x) => {
+    const h = await setup(x, { anna: A9(), bob: B3() }); await h.signIn('anna'); h.P.offline = true; const a = await h.learn(1);
+    await h.P.p.evaluate(() => { const f = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (/wt-acct/.test(k)) throw new Error('full'); return f.call(this, k, v); }; });
+    await h.signOut(6000); eq(await h.phone(), a, 'phone'); h.P.offline = false; await h.signIn('bob'); await h.signOut(); eq(await h.cloudWords('bob'), keys('b', 3), 'Bob in the cloud');
+    await h.signIn('anna'); eq([await h.phone(), await h.cloudWords('anna')], [a, a], 'Anna');
+  }
+};
+runTests(tests);

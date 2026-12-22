@@ -1200,7 +1200,9 @@
       }
     }
   } catch (e) {}
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} cloudDirty(); }
+  var gone = false; /* true once this page has handed the phone over to another account and is about to reload */
+  function keep() { if (!gone) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  function save() { keep(); cloudDirty(); }
   function $(id) { return document.getElementById(id); }
 
   function P() {
@@ -2838,7 +2840,7 @@
     var rs = resetTime();
     try { localStorage.removeItem(KEY); } catch (e) {}
     S = { native: '', target: '', dir: 'tn', lvl: ALL, tp: ALL, auto: false, play: 'see_cards', voice: {}, sfx: true, goal: 50, ach: {}, placed: {}, maxCombo: 0, flags: {}, skin: '', days: {}, talk: {}, prog: {}, mine: {}, star: {}, groups: {}, edit: {} };
-    if (fbUser || SY.uid) { S.rs = rs; save(); } /* tells the other devices that this was a reset, not a loss */
+    if (owner()) { S.rs = rs; save(); } /* tells the other devices that this was a reset, not a loss */
     if (fbUser) {
       var done = false, go = function () { if (!done) { done = true; location.reload(); } };
       cloudPush().then(go, go); setTimeout(go, 4000);
@@ -3180,7 +3182,52 @@
   /* ---------- account + cloud sync (Firebase, fb.js is loaded only when needed) ---------- */
   var SYNCK = 'wt-sync', SY = {}, fbUser = null, pushT = 0, fbLoading = null, fbHooked = false;
   try { SY = JSON.parse(localStorage.getItem(SYNCK)) || {}; } catch (e) { SY = {}; }
-  function sySave() { try { localStorage.setItem(SYNCK, JSON.stringify(SY)); } catch (e) {} }
+  function sySave() { if (!gone) try { localStorage.setItem(SYNCK, JSON.stringify(SY)); } catch (e) {} }
+
+  /* Whose progress is on this phone. SY.own = the account it belongs to (nothing: made without an account), SY.uid = the
+     account it was last synced with. Progress of one account is never shown to or saved into another one.
+     Changes that could not be sent before the account was left wait in ACCK + uid until its owner signs in again. */
+  var ACCK = 'wt-acct:';
+  function owner() { return SY.own || SY.uid || ''; }
+  /* puts another state on the phone; the owner mark is changed only while the state is empty */
+  function swapState(s, y) {
+    var put = function (k, v) { localStorage.setItem(k, JSON.stringify(v)); };
+    put(SYNCK, { own: owner() }); put(KEY, freshState()); put(SYNCK, { own: y.own }); put(KEY, s); put(SYNCK, y);
+    gone = true; clearTimeout(pushT);
+  }
+  /* an empty app that keeps only the settings of the phone itself */
+  function freshState() { return { native: S.native, skin: S.skin, sfx: S.sfx, auto: S.auto, voice: S.voice }; }
+  /* before the owner changes: keep what the cloud does not have yet. false = no room, so nothing may be removed */
+  function setAside() {
+    var o = owner(); if (!o || (SY.uid === o && (SY.mt || 0) <= (SY.st || 0))) return true;
+    var y = JSON.parse(JSON.stringify(SY)); y.own = o; delete y.bye;
+    try { localStorage.setItem(ACCK + o, JSON.stringify({ s: S, y: y })); return true; } catch (e) { return false; }
+  }
+  /* account u has signed in. true = the phone held something else and the page reloads */
+  function takeOver(u) {
+    var o = owner(), slot = null; if (o === u.uid) return false;
+    try { slot = JSON.parse(localStorage.getItem(ACCK + u.uid)); } catch (e) {}
+    if (!o && !slot) { SY.own = u.uid; sySave(); return false; } /* progress made without an account joins the account, as always */
+    var s = slot ? slot.s : freshState(), y = slot ? slot.y : { own: u.uid };
+    if (!o && hasProgress(S)) { s = mergeState(s, sameResets(S, s)); y.mt = Math.max(Date.now(), (y.mt || 0) + 1, (y.st || 0) + 1); }
+    try {
+      if (!setAside()) throw 0;
+      swapState(s, y);
+    } catch (e) { sySave(); keep(); WTFB.out(); return true; } /* phone memory is full: leave everything as it was */
+    try { localStorage.removeItem(ACCK + u.uid); } catch (e) {}
+    location.reload();
+    return true;
+  }
+  /* signed out with the button: the next person starts with an empty app */
+  function leave() {
+    try { if (setAside()) { swapState(freshState(), {}); location.reload(); return; } } catch (e) {}
+    delete SY.bye; sySave(); keep(); /* no room: the progress stays on the phone, still marked with its owner */
+  }
+  window.addEventListener('storage', function (e) { /* the account was changed in another tab */
+    if (gone || (e.key && e.key !== SYNCK)) return;
+    var y = {}; try { y = JSON.parse(localStorage.getItem(SYNCK)) || {}; } catch (x) {}
+    if ((y.own || y.uid || '') !== owner()) { gone = true; clearTimeout(pushT); location.reload(); }
+  });
   function cloudDirty() {
     if (!SY) return; /* save() can run before this block is set up */
     SY.mt = Math.max(Date.now(), (SY.mt || 0) + 1, (SY.st || 0) + 1); sySave();
@@ -3201,9 +3248,13 @@
     if (fbHooked) return; fbHooked = true;
     f.redirectResult();
     f.onUser(function (u) {
+      if (gone) return;
+      if (u && takeOver(u)) return;
       var was = fbUser; fbUser = u || null;
       if (SY.pend) { delete SY.pend; sySave(); }
-      if (!u && SY.uid) { SY = { mt: SY.mt }; sySave(); }
+      if (!u) { clearTimeout(pushT); if (SY.bye) { leave(); if (gone) return; } }
+      else if (SY.bye) { delete SY.bye; sySave(); }
+      if (owner() && !u !== !!SY.off) { SY.off = u ? 0 : 1; sySave(); } /* session ended by itself: progress stays, for the same account only */
       setAcct();
       if (u && (!was || was.uid !== u.uid)) cloudPush(true);
     });
@@ -3214,10 +3265,10 @@
   var syncQ = Promise.resolve();
   function cloudPush(boot) { return (syncQ = syncQ.then(function () { return cloudRun(boot === true); })); }
   function cloudRun(boot) {
-    var u = fbUser, out = null; if (!u || !window.WTFB || !WTFB.sync) return Promise.resolve();
+    var u = fbUser, out = null; if (!u || gone || owner() !== u.uid || !window.WTFB || !WTFB.sync) return Promise.resolve();
     clearTimeout(pushT);
     return WTFB.sync(u.uid, function (d) { out = syncStep(d, u.uid, boot); return out.doc; }).then(function () {
-      if (fbUser !== u) return;
+      if (fbUser !== u || gone) return;
       var next = out.next, clean = (SY.mt || 0) === out.mt, reload = false;
       if (next) {
         var same = JSON.stringify(next) === JSON.stringify(S);
@@ -3225,7 +3276,7 @@
         if (!clean) next = mergeState(SY.uid === u.uid ? S : sameResets(S, next), next); /* a card was answered while the request was running */
         else if (!reload) ['native', 'target', 'dir', 'lvl', 'tp', 'play'].forEach(function (k) { next[k] = S[k]; });
         S = next; WV++; cache = { key: '', list: [] };
-        try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+        keep();
       }
       SY.uid = u.uid; SY.n = out.n; SY.st = out.t; SY.mt = clean ? out.t : Math.max(SY.mt || 0, out.t + 1);
       if (reload) SY.got = 1;
@@ -3381,7 +3432,11 @@
   });
   $('acctOut').addEventListener('click', function () {
     var f = window.WTFB; if (!f) return;
-    cloudPush().then(function () { return f.out(); }).then(setAcct, setAcct);
+    var done = false, go = function () {
+      if (done || gone) return; done = true;
+      SY.bye = 1; sySave(); f.out().catch(function () { delete SY.bye; sySave(); setAcct(); });
+    };
+    cloudPush().then(go); setTimeout(go, 4000); /* no internet: the unsent answers are set aside */
   });
   /* ---------- delete account (Google Play requires it in the app) ---------- */
   function delMsg(t) { var n = $('delMsg'); n.textContent = t || ''; n.hidden = !t; }
@@ -3397,7 +3452,8 @@
     for (var i = 0; i < 8; i++) { periods.push(dayKey(d)); d.setDate(d.getDate() - 7); }
     clearTimeout(pushT);
     f.wipe(u.uid, S.ref && S.ref.by, periods).then(function () { return f.delUser(); }).then(function () {
-      try { localStorage.removeItem(KEY); localStorage.removeItem(SYNCK); } catch (e) {}
+      gone = true;
+      try { localStorage.removeItem(KEY); localStorage.removeItem(SYNCK); localStorage.removeItem(ACCK + u.uid); } catch (e) {}
       location.reload();
     }, function (e) {
       btn.disabled = false;
@@ -3406,7 +3462,7 @@
   });
   /* leaving the app: save; coming back: also pick up what other devices saved meanwhile */
   document.addEventListener('visibilitychange', function () { if (fbUser && (!document.hidden || (SY.mt || 0) > (SY.st || 0))) cloudPush(); });
-  if (SY.uid || SY.pend) fbLoad().catch(function () {});
+  if (owner() || SY.pend) fbLoad().catch(function () {});
   if (SY.got) { delete SY.got; sySave(); setTimeout(function () { toast('Progress loaded from your account'); }, 600); }
 
   /* ---------- invites: 3 friends who each do 200 cards on their first day = 3 months unlimited ---------- */
@@ -3424,7 +3480,7 @@
   })();
   function refCards() { var d = S.ref && S.ref.d && S.days[S.ref.d]; return d ? Math.min(FREE_LIMIT, (d.c || 0) + (d.tk || 0)) : 0; }
   function refBanner() {
-    var on = !!(S.ref && !fbUser && !SY.uid && (!S.ref.d || S.ref.d === dayKey()));
+    var on = !!(S.ref && !fbUser && !owner() && (!S.ref.d || S.ref.d === dayKey()));
     $('refNote').hidden = !on;
   }
   function refReport() {
@@ -3442,7 +3498,7 @@
       return;
     }
     refBusy = true;
-    WTFB.refPut(r.by, u.uid, c, r.d, !r.sent).then(function () { refBusy = false; if (S.ref === r) { r.sent = c; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} } }, function () { refBusy = false; });
+    WTFB.refPut(r.by, u.uid, c, r.d, !r.sent).then(function () { refBusy = false; if (S.ref === r) { r.sent = c; keep(); } }, function () { refBusy = false; });
   }
   var refBusy = false, refChecked = false;
   function refGrant(list) {
@@ -3606,7 +3662,7 @@
     var u = fbUser; if (!u || !window.WTFB || !S.nick) return;
     var c = Math.min(20000, weekCards()), wk = weekKey(), dc = Math.min(20000, todayCards()), dk = 'd' + dayKey(), sig = wk + ':' + c + ':' + dk + ':' + dc + ':' + S.nick;
     if (S.lgs === sig) return;
-    Promise.all([WTFB.leaguePut(wk, u.uid, { n: S.nick, c: c }), dc ? WTFB.leaguePut(dk, u.uid, { n: S.nick, c: dc }) : null]).then(function () { S.lgs = sig; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }, function () {});
+    Promise.all([WTFB.leaguePut(wk, u.uid, { n: S.nick, c: c }), dc ? WTFB.leaguePut(dk, u.uid, { n: S.nick, c: dc }) : null]).then(function () { S.lgs = sig; keep(); }, function () {});
     /* tell friends whose link we opened that we are in their league */
     var fr = Object.keys(S.friends || {}); if (S.ref && S.ref.by) fr.push(S.ref.by);
     fr.forEach(function (o) { if (o !== u.uid && !(S.frs && S.frs[o])) WTFB.frAdd(o, u.uid).then(function () { S.frs = S.frs || {}; S.frs[o] = 1; }, function () {}); });
@@ -3622,12 +3678,12 @@
   function showLeague() {
     screen('league');
     var on = !!fbUser;
-    $('lgSignin').hidden = on || !!SY.uid;
+    $('lgSignin').hidden = on || (!!owner() && !SY.off);
     $('lgNickRow').hidden = !on || !!S.nick;
     if (on && !S.nick) $('lgNick').value = '';
     $('lgShareNote').hidden = true;
     lgRender(null);
-    if (!on) { if (SY.uid) fbLoad().then(function () { setTimeout(function () { if (!$('league').hidden && fbUser) showLeague(); }, 1500); }, function () {}); return; }
+    if (!on) { if (owner() && !SY.off) fbLoad().then(function () { setTimeout(function () { if (!$('league').hidden && fbUser) showLeague(); }, 1500); }, function () {}); return; }
     lgPush();
     var u = fbUser, tab = lgTab;
     $('lgSub').textContent = tab === 'fr' ? 'Cards this week. A new week starts on Monday.' : (tab === 'day' ? 'The 10 players with the most cards today.' : 'The 10 players with the most cards this week.');
