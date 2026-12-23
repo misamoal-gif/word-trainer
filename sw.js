@@ -1,7 +1,7 @@
 /* Word Trainer service worker: офлайн-режим.
    При изменении файлов сайта поменяйте номер версии CACHE (например, v2),
    чтобы у пользователей обновился кэш. */
-const CACHE = 'woordtrainer-v59';
+const CACHE = 'woordtrainer-v60';
 const ASSETS = [
   './',
   'index.html',
@@ -38,12 +38,14 @@ self.addEventListener('fetch', (event) => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const hit = await cache.match(req, { ignoreSearch: true });
-    const network = fetch(req)
+    const network = hit && url.pathname.indexOf('/pic/') >= 0 ? null : fetch(req)
       .then((res) => {
         if (res && res.ok) cache.put(req, res.clone());
         return res;
       })
       .catch(() => null);
+    /* word pictures do not change within a version: no second download */
+    if (hit && url.pathname.indexOf('/pic/') >= 0) return hit;
     if (hit) {
       event.waitUntil(network);
       return hit;
