@@ -94,7 +94,7 @@ const tests = {
     await p.evaluate(() => { window.phone.notify = 'denied'; }); await p.tap1('#remGo'); eq((await p.calls('LocalNotifications.schedule')).length, 0, 'scheduled without permission');
     eq(await p.evaluate(() => document.querySelector('#remMsg').hidden), false, 'explanation hidden');
     await p.evaluate(() => { window.phone.notify = 'granted'; document.querySelector('#remTime').value = '20:15'; }); await p.tap1('#remGo');
-    const n = (await p.calls('LocalNotifications.schedule'))[0].notifications[0]; eq([n.schedule.on, n.title], [{ hour: 20, minute: 15 }, 'Час для слів 🔥'], 'notification');
+    const n = (await p.calls('LocalNotifications.schedule'))[0].notifications[0]; eq([n.schedule.on, n.title, n.isExactNotification], [{ hour: 20, minute: 15 }, 'Час для слів 🔥', false], 'notification');
     eq(await p.text('#setRemV'), 'Щодня о 20:15', 'label'); await p.tap1('#remOff'); eq(await p.text('#setRemV'), 'Вимк.', 'label off'); return p;
   },
   'Back button goes one screen back and leaves from the menu': async () => {

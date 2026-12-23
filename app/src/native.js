@@ -128,7 +128,8 @@ async function reminderOn() {
   const [name, title, body] = await translated(['Daily reminder', 'Time for your words 🔥', '5 minutes are enough to keep your streak.']);
   await reminderCancel();
   if (ANDROID) await LocalNotifications.createChannel({ id: 'reminder', name, importance: 4 });
-  await LocalNotifications.schedule({ notifications: [{ id: 1, title, body, channelId: 'reminder', schedule: { on: { hour, minute }, allowWhileIdle: true } }] });
+  /* a few minutes late is fine; asking for the exact minute would open Android's "Alarms & reminders" settings page */
+  await LocalNotifications.schedule({ notifications: [{ id: 1, title, body, channelId: 'reminder', isExactNotification: false, schedule: { on: { hour, minute }, allowWhileIdle: true } }] });
   localStorage.setItem(REMINDER, time); reminderShow();
 }
 async function reminderOff() { await reminderCancel(); localStorage.removeItem(REMINDER); reminderShow(); }

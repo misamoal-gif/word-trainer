@@ -28,7 +28,7 @@ start() { # number of finished self-tests to wait for
   for _ in $(seq 60); do [ "$(grep -c 'SELFTEST {' $OUT/logcat.txt || true)" -ge "$1" ] && break; sleep 2; done
 }
 start 1; adb exec-out screencap -p > $OUT/study.png
-adb shell input keyevent 4; sleep 2; adb exec-out screencap -p > $OUT/menu.png
+adb shell input keyevent 4; sleep 4; adb exec-out screencap -p > $OUT/menu.png
 adb shell dumpsys window | grep mCurrentFocus | tee $OUT/focus-menu.txt
 adb shell input keyevent 4; sleep 2; adb shell dumpsys window | grep mCurrentFocus | tee $OUT/focus-left.txt
 adb shell am force-stop $PKG; start 2

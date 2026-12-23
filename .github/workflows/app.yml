@@ -42,8 +42,8 @@ jobs:
           command -v convert > /dev/null || { sudo apt-get update -q > /dev/null; sudo apt-get install -yq imagemagick > /dev/null; }
           # the emulator sometimes crashes on machines without a graphics card: then try it with other settings
           check() { bash app/scripts/check-android.sh app/android/app/build/outputs/apk/release/app-release.apk; }
-          code=0; GPU=swiftshader_indirect SOUND=no check || code=$?
-          if [ $code = 75 ]; then code=0; pkill -f crashpad || true; GPU=swangle_indirect SOUND=no check || code=$?; fi
+          code=0; GPU=swangle_indirect SOUND=no check || code=$?
+          if [ $code = 75 ]; then code=0; pkill -f crashpad || true; GPU=swiftshader_indirect SOUND=no check || code=$?; fi
           if [ $code = 75 ]; then code=0; GPU=host SOUND=no RUNNER="xvfb-run -a" check || code=$?; fi
           exit $code
       - uses: actions/upload-artifact@v4
