@@ -721,6 +721,18 @@
     </div>
   </div>
 
+  <div class="mpwrap" id="ownAsk" hidden>
+    <div class="mpbox" role="dialog" aria-modal="true" aria-labelledby="ownQ">
+      <h2 class="q" id="ownQ" dir="auto">Add this progress to the account?</h2>
+      <b id="ownWho" translate="no"></b>
+      <span id="ownWhy" dir="auto">There is progress on this device that was made without an account.</span>
+      <div id="ownList"></div>
+      <small dir="auto">If you say no, it stays on this device and does not get into this account. We will ask again at the next sign-in.</small>
+      <button type="button" class="primary" id="ownYes">Yes, add it</button>
+      <button type="button" class="ghost" id="ownNo">No, don't add it</button>
+    </div>
+  </div>
+
   <section class="pick" id="natPick" hidden>
     <h2 class="q">What is your native language?</h2>
     <div class="langs" id="natList"></div>
@@ -1125,6 +1137,14 @@
     if (k === 5) return { s: 'learn', lv: 5, at: Date.now() + 4 * DAY };
     return { s: 'done' };
   }
+  /* m = when the word was last answered (seconds), used only to join progress from several devices.
+     Always later than the previous answer to that word, so a phone with a slow clock is not ignored. */
+  function stamp(e, old) { e.m = Math.max(Math.floor(Date.now() / 1000), ((old && +old.m) || 0) + 1); return e; }
+  function resetTime() {
+    var t = Math.max(Math.floor(Date.now() / 1000), (+S.rs || 0) + 1);
+    Object.keys(S.prog).forEach(function (l) { var pr = S.prog[l] || {}, st = pr.st || {}; t = Math.max(t, (+pr.r || 0) + 1); Object.keys(st).forEach(function (k) { t = Math.max(t, +st[k].m || 0); }); });
+    return t;
+  }
   function stage(s) { return s ? (s.lv !== undefined ? s.lv : (s.step || 0)) : 0; }
   function whenText(s, pr) {
     if (s.at) { var d = Math.round((s.at - Date.now()) / DAY); return d <= 1 ? 'Comes back tomorrow.' : 'Comes back in ' + d + ' days.'; }
@@ -1174,6 +1194,7 @@
         if (p.ref && typeof p.ref === 'object' && typeof p.ref.by === 'string') S.ref = p.ref;
         ['ach', 'placed', 'flags', 'mine', 'star', 'groups', 'edit', 'frz', 'friends'].forEach(function (k) { S[k] = (p[k] && typeof p[k] === 'object') ? p[k] : {}; });
         S.maxCombo = +p.maxCombo || 0;
+        if (+p.rs) S.rs = +p.rs;
         if (typeof p.nick === 'string') S.nick = p.nick.slice(0, 24);
         S.days = (p.days && typeof p.days === 'object') ? p.days : {};
         S.talk = (p.talk && typeof p.talk === 'object') ? p.talk : {};
@@ -1191,7 +1212,9 @@
       }
     }
   } catch (e) {}
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} cloudDirty(); }
+  var gone = false; /* true once this page has handed the phone over to another account and is about to reload */
+  function keep() { if (!gone) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  function save() { keep(); cloudDirty(); }
   function $(id) { return document.getElementById(id); }
 
   function P() {
@@ -1218,7 +1241,7 @@
       var gl = splitGl(ed[r[0]] !== undefined ? ed[r[0]] : orig);
       if (!gl.length) return;
       var acc = mkAcc(gl);
-      out.push({ orig: orig, edited: ed[r[0]] !== undefined, id: r[0], w: r[0], en: S.target === 'en' ? r[0] : String(r[2] || '').split(';')[0], lv: r[1], gl: gl, acc: acc, ro: r[4] || '', alt: r[5] || '', tp: String(r[7] || 'other').split(',') });
+      out.push({ orig: orig, edited: ed[r[0]] !== undefined, id: r[0], w: r[0], en: S.target === 'en' ? r[0] : String(r[2] || '').split(';')[0], enAll: String(r[2] || '').split(';').join(' '), lv: r[1], gl: gl, acc: acc, ro: r[4] || '', alt: r[5] || '', tp: String(r[7] || 'other').split(',') });
     });
     (S.mine[S.target] || []).forEach(function (m) {
       var gl = splitGl(m.tr, true); if (!gl.length || !m.w) return;
@@ -2050,6 +2073,7 @@
       pr.st[id] = schedule(pr, ns);
       msg = pr.st[id].s === 'done' ? 'Learned (100%).' : 'Progress ' + PCT[ns] + '%. ' + whenText(pr.st[id], pr);
     }
+    stamp(pr.st[id], s);
     var learnedNow = pr.st[id].s === 'done' && !(s && s.s === 'done');
     fx(result !== 'no'); sinceMatch++;
     track(function (d) { d.c++; if (result !== 'no') d.ok++; if (learnedNow) d.l++; });
@@ -2215,7 +2239,7 @@
   $('btnReset').addEventListener('click', function () { $('btnReset').hidden = true; $('confirm').hidden = false; });
   $('btnResetNo').addEventListener('click', function () { $('confirm').hidden = true; $('btnReset').hidden = false; });
   $('btnResetYes').addEventListener('click', function () {
-    S.prog[S.target] = { t: 0, st: {} }; save();
+    S.prog[S.target] = { t: 0, st: {}, r: resetTime() }; save();
     $('confirm').hidden = true; $('btnReset').hidden = false;
     show();
   });
@@ -2511,7 +2535,7 @@
     if (f.indexOf('lv:') === 0 && w.lv !== f.slice(3)) return false;
     if ((f === 'star' || f === 'mine' || f.indexOf('g:') === 0) && !inTp(w, f)) return false;
     var q = norm($('wSearch').value);
-    if (q && norm(w.w).indexOf(q) < 0 && norm(w.gl.join(' ')).indexOf(q) < 0 && (!w.ro || norm(w.ro).indexOf(q) < 0)) return false;
+    if (q && norm(w.w).indexOf(q) < 0 && norm(w.gl.join(' ')).indexOf(q) < 0 && (!w.ro || norm(w.ro).indexOf(q) < 0) && (!w.enAll || norm(w.enAll).indexOf(q) < 0)) return false;
     return true;
   }
   function renderWords() {
@@ -2794,7 +2818,7 @@
     var level = LV[Math.max(0, best)];
     S.placed[S.target] = level;
     var pr = P();
-    LT.known.forEach(function (w) { if (LV.indexOf(w.lv) <= best && !pr.st[w.id]) pr.st[w.id] = { s: 'done' }; });
+    LT.known.forEach(function (w) { if (LV.indexOf(w.lv) <= best && !pr.st[w.id]) pr.st[w.id] = stamp({ s: 'done' }); });
     save(); checkAch();
     $('ltBar').style.width = '100%';
     $('ltCard').hidden = true; $('ltDone').hidden = false;
@@ -2825,8 +2849,10 @@
   $('wipeBtn').addEventListener('click', function () { $('wipeBox').hidden = false; $('wipeBtn').hidden = true; try { $('wipeBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} });
   $('wipeNo').addEventListener('click', function () { $('wipeBox').hidden = true; $('wipeBtn').hidden = false; });
   $('wipeYes').addEventListener('click', function () {
+    var rs = resetTime();
     try { localStorage.removeItem(KEY); } catch (e) {}
     S = { native: '', target: '', dir: 'tn', lvl: ALL, tp: ALL, auto: false, play: 'see_cards', voice: {}, sfx: true, goal: 50, ach: {}, placed: {}, maxCombo: 0, flags: {}, skin: '', days: {}, talk: {}, prog: {}, mine: {}, star: {}, groups: {}, edit: {} };
+    if (owner()) { S.rs = rs; save(); } /* tells the other devices that this was a reset, not a loss */
     if (fbUser) {
       var done = false, go = function () { if (!done) { done = true; location.reload(); } };
       cloudPush().then(go, go); setTimeout(go, 4000);
@@ -3168,17 +3194,102 @@
   /* ---------- account + cloud sync (Firebase, fb.js is loaded only when needed) ---------- */
   var SYNCK = 'wt-sync', SY = {}, fbUser = null, pushT = 0, fbLoading = null, fbHooked = false;
   try { SY = JSON.parse(localStorage.getItem(SYNCK)) || {}; } catch (e) { SY = {}; }
-  function sySave() { try { localStorage.setItem(SYNCK, JSON.stringify(SY)); } catch (e) {} }
+  function sySave() { if (!gone) try { localStorage.setItem(SYNCK, JSON.stringify(SY)); } catch (e) {} }
+
+  /* Whose progress is on this phone. SY.own = the account it belongs to (nothing: made without an account), SY.uid = the
+     account it was last synced with. Progress of one account is never shown to or saved into another one.
+     Changes that could not be sent before the account was left wait in ACCK + uid until its owner signs in again. */
+  var ACCK = 'wt-acct:';
+  function owner() { return SY.own || SY.uid || ''; }
+  /* puts another state on the phone; the owner mark is changed only while the state is empty */
+  function swapState(s, y) {
+    var put = function (k, v) { localStorage.setItem(k, JSON.stringify(v)); };
+    put(SYNCK, { own: owner() }); put(KEY, freshState()); put(SYNCK, { own: y.own }); put(KEY, s); put(SYNCK, y);
+    gone = true; clearTimeout(pushT);
+  }
+  /* an empty app that keeps only the settings of the phone itself */
+  function freshState() { return { native: S.native, skin: S.skin, sfx: S.sfx, auto: S.auto, voice: S.voice }; }
+  /* before the owner changes: keep what the cloud does not have yet. false = no room, so nothing may be removed */
+  function setAside() {
+    var o = owner(); if (!o || (SY.uid === o && SY.v === 2 && (SY.mt || 0) <= (SY.st || 0))) return true;
+    var y = JSON.parse(JSON.stringify(SY)); y.own = o; delete y.bye;
+    try { localStorage.setItem(ACCK + o, JSON.stringify({ s: S, y: y })); return true; } catch (e) { return false; }
+  }
+  /* Progress made without an account gets into an account only after "Yes". Refused progress waits in FREEK (a list of
+     states) and is offered again at the next sign-in. Nothing is synced until every question is answered. */
+  var FREEK = 'wt-free', asking = null;
+  function hasData(x) {
+    var any = function (o) { return Object.keys(objs(o)).length > 0; }, inner = function (o) { return Object.keys(objs(o)).some(function (l) { return any(o[l]); }); };
+    return hasProgress(x) || any(x.days) || any(x.ach) || any(x.talk) || any(x.friends) || any(x.prem) || inner(x.star) || inner(x.groups) || inner(x.edit) || !!x.nick || !!(x.ref && x.ref.sent);
+  }
+  function stored(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  /* account u has signed in. true = not ready yet: a question is on the screen or the page reloads */
+  function takeOver(u) {
+    var o = owner(); if (o === u.uid) return false;
+    var list = stored(FREEK), yes = [], no = [], i = 0, me = asking = {};
+    list = (!o && hasData(S) ? [S] : []).concat(Array.isArray(list) ? list : []);
+    if (!list.length) { asking = null; return settle(u, yes, no); }
+    SY.pend = 1; sySave(); /* app closed without an answer: ask again when it is opened */
+    var next = function () {
+      if (asking !== me || gone) return;
+      if (i === list.length) { asking = null; $('ownAsk').hidden = true; if (!settle(u, yes, no)) session(u); return; }
+      var x = list[i];
+      askBox(u, x, true, function (ok) { (ok ? yes : no).push(x); i++; next(); });
+    };
+    next();
+    return true;
+  }
+  /* free = the progress was made without an account; otherwise it is this account's own, but the cloud does not have it */
+  function askBox(u, x, free, answer) {
+    var box = $('ownList'); box.textContent = ''; $('ownWho').textContent = u.email || ''; $('ownWhy').hidden = !free;
+    LANGS.forEach(function (l) {
+      var n = Object.keys(objs((objs(x.prog)[l.code] || {}).st)).filter(function (k) { return k.indexOf('my:') !== 0; }).length + (objs(x.mine)[l.code] || []).length;
+      if (n) { var d = document.createElement('div'); d.dir = 'auto'; d.textContent = (FLAG[l.code] || '') + ' ' + l.name + ' · Words: ' + n; box.appendChild(d); }
+    });
+    $('ownYes').onclick = function () { answer(true); };
+    $('ownNo').onclick = function () { answer(false); };
+    $('ownAsk').hidden = false;
+  }
+  /* the phone now belongs to u: its own unsent changes + accepted progress; refused progress is kept. true = reload */
+  function settle(u, yes, no) {
+    var o = owner(), slot = stored(ACCK + u.uid), old = localStorage.getItem(FREEK);
+    if (!o && !slot && !no.length && (yes.length ? yes.length === 1 && yes[0] === S : true)) { SY.own = u.uid; SY.re = 1; sySave(); return false; }
+    var parts = (slot ? [slot.s] : []).concat(yes), s = parts.shift() || freshState(), y = slot ? slot.y : { own: u.uid };
+    parts.forEach(function (x) { s = mergeState(s, sameResets(x, s)); });
+    y.re = 1;
+    if (yes.length) y.mt = Math.max(Date.now(), (y.mt || 0) + 1, (y.st || 0) + 1);
+    try {
+      if (!setAside()) throw 0;
+      if (yes.length + no.length) localStorage.setItem(FREEK, JSON.stringify(no.concat(yes)));
+      swapState(s, y);
+    } catch (e) { /* phone memory is full: leave everything as it was */
+      try { if (old) localStorage.setItem(FREEK, old); else localStorage.removeItem(FREEK); } catch (x) {}
+      delete SY.pend; sySave(); keep(); WTFB.out(); return true;
+    }
+    try { if (no.length) localStorage.setItem(FREEK, JSON.stringify(no)); else localStorage.removeItem(FREEK); localStorage.removeItem(ACCK + u.uid); } catch (e) {}
+    location.reload();
+    return true;
+  }
+  /* signed out with the button: the next person starts with an empty app */
+  function leave() {
+    try { if (setAside()) { swapState(freshState(), {}); location.reload(); return; } } catch (e) {}
+    delete SY.bye; sySave(); keep(); /* no room: the progress stays on the phone, still marked with its owner */
+  }
+  window.addEventListener('storage', function (e) { /* the account was changed in another tab */
+    if (gone || (e.key && e.key !== SYNCK)) return;
+    var y = {}; try { y = JSON.parse(localStorage.getItem(SYNCK)) || {}; } catch (x) {}
+    if ((y.own || y.uid || '') !== owner()) { gone = true; clearTimeout(pushT); location.reload(); }
+  });
   function cloudDirty() {
     if (!SY) return; /* save() can run before this block is set up */
-    SY.mt = Date.now(); sySave();
+    SY.mt = Math.max(Date.now(), (SY.mt || 0) + 1, (SY.st || 0) + 1); sySave();
     if (fbUser) { clearTimeout(pushT); pushT = setTimeout(cloudPush, 4000); setAcct(); }
   }
   function fbLoad() {
     if (window.WTFB) { fbHook(window.WTFB); return Promise.resolve(window.WTFB); }
     if (fbLoading) return fbLoading;
     fbLoading = new Promise(function (ok, no) {
-      var sc = document.createElement('script'); sc.src = 'fb.js'; sc.async = true;
+      var sc = document.createElement('script'); sc.src = 'fb.js?v=59'; sc.async = true;
       sc.onload = function () { if (window.WTFB) ok(window.WTFB); else { fbLoading = null; no({ code: 'load' }); } };
       sc.onerror = function () { fbLoading = null; no({ code: 'auth/network-request-failed' }); };
       document.head.appendChild(sc);
@@ -3189,21 +3300,178 @@
     if (fbHooked) return; fbHooked = true;
     f.redirectResult();
     f.onUser(function (u) {
-      var was = fbUser; fbUser = u || null;
-      if (SY.pend) { delete SY.pend; sySave(); }
-      if (!u && SY.uid) { SY = { mt: SY.mt }; sySave(); }
-      setAcct();
-      if (u && (!was || was.uid !== u.uid)) cloudSync(u);
+      if (gone) return;
+      asking = said = null; $('ownAsk').hidden = true;
+      if (!u || !takeOver(u)) session(u);
     });
   }
-  function cloudPush() {
-    var u = fbUser; if (!u || !window.WTFB) return Promise.resolve();
+  function session(u) {
+    var was = fbUser; fbUser = u || null;
+    if (SY.pend) { delete SY.pend; sySave(); }
+    if (!u) { clearTimeout(pushT); if (SY.bye) { leave(); if (gone) return; } }
+    else if (SY.bye) { delete SY.bye; sySave(); }
+    if (owner() && !u !== !!SY.off) { SY.off = u ? 0 : 1; sySave(); } /* session ended by itself: progress stays, for the same account only */
+    setAcct();
+    if (u && (!was || was.uid !== u.uid)) cloudPush(true);
+  }
+  /* One sync at a time. Reads the cloud copy, joins it with this phone and writes the result in one Firestore
+     transaction, so a copy saved by another device in the meantime is never overwritten.
+     boot = first sync after opening the app or signing in (only then the page may reload). */
+  var syncQ = Promise.resolve();
+  function cloudPush(boot) { return (syncQ = syncQ.then(function () { return cloudRun(boot === true); })); }
+  function cloudRun(boot) {
+    var u = fbUser, out = null; if (!u || gone || asking || owner() !== u.uid || !window.WTFB || !WTFB.save) return Promise.resolve();
     clearTimeout(pushT);
-    var t = Date.now();
-    return WTFB.put(u.uid, { s: JSON.stringify(S), t: t, v: 1 }).then(function () {
-      if (fbUser !== u) return;
-      SY.uid = u.uid; SY.st = t; if (!SY.mt) SY.mt = t; sySave(); setAcct();
-    }, function () {}).then(refReport).then(lgPush);
+    var move = SY.uid === u.uid && SY.v !== 2, was = S, re = SY.re, yes = said && said.uid === u.uid ? said.yes : undefined;
+    return WTFB.save(u.uid, move, function (d, old) { out = move ? moveStep(d, old, u.uid, yes) : syncStep(d, old, u.uid, boot, yes); return out.doc || null; }).then(function () {
+      /* the first save to the new place counts only after it has been read back */
+      return move && !out.ask ? WTFB.read(u.uid).then(function (d) { if (!d || !(+d.n >= out.n)) throw 0; }) : 0;
+    }).then(function () {
+      if (fbUser !== u || gone) return;
+      if (out.ask) {
+        var me = asking = {};
+        askBox(u, out.ask, false, function (ok) { if (asking !== me || gone) return; asking = null; $('ownAsk').hidden = true; said = { uid: u.uid, yes: ok }; cloudPush(true); });
+        return;
+      }
+      var next = out.next, clean = (SY.mt || 0) === out.mt, reload = false;
+      if (move && !clean) { cloudPush(boot); return; } /* a card was answered meanwhile: compare again, nothing on the phone has changed yet */
+      if (next) {
+        if (move) putAside(u.uid, was, next, yes === false ? out.asked : null);
+        var same = JSON.stringify(next) === JSON.stringify(S);
+        reload = !same && (boot || (+next.rs || 0) > (+S.rs || 0) || !hasProgress(S));
+        if (!clean) next = mergeState(SY.uid === u.uid ? S : sameResets(S, next), next); /* a card was answered while the request was running */
+        else if (!reload) ['native', 'target', 'dir', 'lvl', 'tp', 'play'].forEach(function (k) { next[k] = S[k]; });
+        S = next; WV++; cache = { key: '', list: [] };
+        keep();
+      }
+      SY.uid = u.uid; SY.v = 2; SY.n = out.n; SY.st = out.t; SY.mt = clean ? out.t : Math.max(SY.mt || 0, out.t + 1); delete SY.re;
+      if (reload) SY.got = 1;
+      sySave(); setAcct();
+      if (yes && re) dropAside(u.uid);
+      said = null;
+      if (next && !reload) {
+        if (!$('menu').hidden) { var y = window.scrollY; showMenu(); window.scrollTo(0, y); }
+        else if (!$('study').hidden) renderStats();
+      }
+      return (out.doc ? Promise.resolve().then(refReport).then(lgPush) : Promise.resolve()).then(function () { if (reload) location.reload(); });
+    }).catch(function () { setAcct(); }); /* offline: the changes stay marked as unsaved and go with the next sync */
+  }
+  /* d = cloud document or null, n = its save counter. old = the frozen copy of app versions before v59 (read only while there
+     is no cloud document yet). Returns doc = what to write (null: nothing), next = new state for this phone (null: keep it). */
+  function parsed(d) { var x = null; try { x = d && d.s ? JSON.parse(d.s) : null; } catch (e) {} return x && typeof x === 'object' ? x : null; }
+  function cloudDoc(d, old, s) {
+    var n = ((d && +d.n) || 0) + 1, t = Math.max(Date.now(), ((d && +d.t) || (old && +old.t) || 0) + 1);
+    return { s: JSON.stringify(s), t: t, v: 2, n: n, from: d ? d.from : (old && old.t) || 0 };
+  }
+  function syncStep(d, old, uid, boot, yes) {
+    var cloud = parsed(d || old);
+    var mine = SY.uid === uid, dn = (d && +d.n) || 0, next = null, slot = null;
+    var dirty = !mine || (SY.mt || 0) > (SY.st || 0);
+    if (!cloud) dirty = dirty || boot;
+    else {
+      if (!mine || dn !== SY.n) {
+        next = cloud;
+        if (dirty && (hasData(S) || (mine && S.rs))) {
+          next = mergeState(mine ? S : sameResets(S, cloud), cloud);
+        } else dirty = false;
+      }
+      if (!dn) dirty = true;
+    }
+    /* signed in again: offer what was refused before */
+    if (SY.re && yes !== false && (slot = refused(uid, next || S))) {
+      if (!yes) return { ask: slot };
+      next = mergeState(sameResets(slot, next || S), next || S); dirty = true;
+    }
+    var doc = dirty ? cloudDoc(d, old, next || S) : null;
+    return { next: next, mt: SY.mt || 0, n: doc ? doc.n : dn, t: doc ? doc.t : (d && +d.t) || 0, doc: doc };
+  }
+
+  /* ---------- the move from users/{uid} to progress/{uid} (v59) ----------
+     App versions up to v58 replaced each other's copies, so on the first sync with this version the phone and the cloud are
+     compared. The old cloud copy is never changed. Nothing on the phone changes until the new copy is saved and read back;
+     if anything breaks off before that, the same comparison simply runs again. */
+  var ASIDEK = 'wt-old:', said = null; /* said = the answer to the question about this account's own progress */
+  function moveStep(d, old, uid, yes) {
+    var cloud = parsed(d || old), dirty = (SY.mt || 0) > (SY.st || 0), same = !!old && (+old.t || 0) === (SY.st || 0);
+    var next = null, f = null, slot = null, doc = null, own = null;
+    if (cloud && (d || !same)) {
+      f = compare(cloud, parsed(old), same, dirty);
+      own = f.ask; slot = SY.re ? refused(uid, cloud) : null;
+      if (slot) f.ask = f.ask ? mergeState(f.ask, sameResets(slot, f.ask)) : slot;
+      if (f.ask && yes === undefined) return { ask: f.ask };
+      next = cloud;
+      if (dirty && f.auto && (hasData(f.auto) || f.auto.rs)) next = mergeState(f.auto, next);
+      if (f.ask && yes) next = mergeState(sameResets(f.ask, next), next);
+    }
+    if (!d || (next && next !== cloud)) doc = cloudDoc(d, old, next || S);
+    return { next: next, asked: own, mt: SY.mt || 0, n: doc ? doc.n : +d.n || 0, t: doc ? doc.t : +d.t || 0, doc: doc };
+  }
+  /* What of this phone belongs in the cloud copy C? O = the old cloud copy, same = this phone's last sync was with exactly O.
+     auto = joined without asking; ask = progress that only the person can judge: words the cloud lost (or that were reset on
+     purpose: v54 does not say which), and answers given with an old version after a reset it had not heard of. */
+  function compare(C, O, same, dirty) {
+    var a = JSON.parse(JSON.stringify(S)), x = { prog: {}, mine: {}, groups: {}, star: {} }, lost = false, late = false;
+    var has = function (s, l) { return objs((objs(objs(s).prog)[l] || {}).st); };
+    a.prog = objs(a.prog);
+    Object.keys(a.prog).forEach(function (l) {
+      var pr = a.prog[l] || {}, st = objs(pr.st), cs = has(C, l), os = has(O, l), n = 0, miss = 0, cut = {};
+      var R = Math.max(+C.rs || 0, +(objs(C.prog)[l] || {}).r || 0), after = (SY.mt || 0) > R * 1000;
+      if (R > Math.max(+a.rs || 0, +pr.r || 0)) {
+        Object.keys(st).forEach(function (k) {
+          var e = st[k]; if (e.m) return; /* answered with this version: its time is known */
+          if (dirty && after && !cs[k] && JSON.stringify(e) !== JSON.stringify(os[k])) cut[k] = e;
+          delete st[k];
+        });
+        if (Object.keys(cut).length) { x.prog[l] = { t: pr.t, st: cut }; late = true; }
+      } else Object.keys(st).forEach(function (k) {
+        if (k.indexOf('my:') === 0) return;
+        n++; if (!cs[k] && !st[k].m) miss++;
+      });
+      if (!same && (dirty ? miss * 2 > n : miss)) lost = true; /* a few missing words are unsent answers; most of them are not */
+    });
+    if ((+C.rs || 0) > (+a.rs || 0) && dirty && (SY.mt || 0) > C.rs * 1000) { /* own words added after a full reset */
+      var N = without(without(a, C), objs(O)); x.mine = N.mine; x.groups = N.groups;
+      if (hasProgress({ mine: x.mine })) late = true;
+    }
+    if (lost) { /* everything waits for the answer, except what was answered with this version */
+      var known = { rs: a.rs, prog: {} };
+      Object.keys(a.prog).forEach(function (l) {
+        var pr = a.prog[l] || {}, st = objs(pr.st); known.prog[l] = { t: pr.t, r: pr.r, st: {} };
+        Object.keys(st).forEach(function (k) { if (st[k].m) { known.prog[l].st[k] = st[k]; delete st[k]; } });
+      });
+      x = late ? mergeState(without(a, C), sameResets(x, a)) : without(a, C); a = known;
+    }
+    return { auto: a, ask: lost || late ? x : null };
+  }
+  /* the part of x that C does not have */
+  function without(x, C) {
+    var o = JSON.parse(JSON.stringify(x)), ids = function (k, l) { var h = {}; (objs(C[k])[l] || []).forEach(function (z) { h[z.id] = 1; }); return h; };
+    o.prog = objs(o.prog);
+    Object.keys(o.prog).forEach(function (l) {
+      var st = objs((o.prog[l] || {}).st), cs = objs((objs(C.prog)[l] || {}).st); Object.keys(st).forEach(function (k) { if (cs[k]) delete st[k]; });
+    });
+    ['mine', 'groups'].forEach(function (k) { o[k] = objs(o[k]); Object.keys(o[k]).forEach(function (l) { var h = ids(k, l); o[k][l] = (o[k][l] || []).filter(function (z) { return !h[z.id]; }); }); });
+    return o;
+  }
+  /* what did not get into the account stays on this phone, marked with the account: [{s: the phone's state, x: refused part}] */
+  function putAside(uid, s, next, x) {
+    var left = !!x, list = stored(ASIDEK + uid), rank = function (e) { return e.s === 'done' ? 1000 : (+e.lv || 0) + 1; };
+    Object.keys(objs(s.prog)).forEach(function (l) {
+      var st = objs((s.prog[l] || {}).st), ns = objs((objs(next.prog)[l] || {}).st);
+      Object.keys(st).forEach(function (k) { if (!ns[k] || (!st[k].m && !ns[k].m && rank(st[k]) > rank(ns[k]))) left = true; });
+    });
+    if (!left && !hasProgress({ mine: without(s, next).mine })) return;
+    list = Array.isArray(list) ? list : []; var item = { s: s }; if (x) item.x = x;
+    if (list.some(function (o) { return JSON.stringify(o) === JSON.stringify(item); })) return;
+    localStorage.setItem(ASIDEK + uid, JSON.stringify(list.concat(item))); /* no room: throws, and the phone keeps everything as it was */
+  }
+  function refused(uid, C) {
+    var x = null; (stored(ASIDEK + uid) || []).forEach(function (o) { if (o.x) x = x ? mergeState(x, sameResets(o.x, x)) : o.x; });
+    x = x && without(x, C); return x && hasProgress(x) ? x : null;
+  }
+  function dropAside(uid) { /* accepted */
+    var list = (stored(ASIDEK + uid) || []).filter(function (o) { return !o.x; });
+    try { if (list.length) localStorage.setItem(ASIDEK + uid, JSON.stringify(list)); else localStorage.removeItem(ASIDEK + uid); } catch (e) {}
   }
   function hasProgress(x) {
     var n = 0;
@@ -3212,13 +3480,44 @@
     return n > 0;
   }
   function objs(a, b) { return a && typeof a === 'object' ? a : (b && typeof b === 'object' ? b : {}); }
+  /* first sign-in on this phone: resets made here before say nothing about the account */
+  function sameResets(x, cloud) {
+    var a = JSON.parse(JSON.stringify(x)); a.rs = cloud.rs;
+    Object.keys(a.prog).forEach(function (l) { a.prog[l].r = (objs(cloud.prog)[l] || {}).r; });
+    return a;
+  }
+  /* what is left of a copy that has not heard of a reset at time R: only what was done after it */
+  function sinceReset(x, R) {
+    var o = { rs: R, prog: {}, days: {} };
+    Object.keys(objs(x.prog)).forEach(function (l) {
+      var pr = x.prog[l] || {}, st = {}; Object.keys(objs(pr.st)).forEach(function (k) { if (pr.st[k].m > R) st[k] = pr.st[k]; });
+      if (Object.keys(st).length) o.prog[l] = { t: pr.t, st: st, r: pr.r };
+    });
+    Object.keys(objs(x.days)).forEach(function (k) { if (k > dayKey(new Date(R * 1000))) o.days[k] = x.days[k]; });
+    return o;
+  }
   function mergeState(a, b) {
-    /* a = this phone, b = cloud. Keep the further-learned entry for every word, and everything both sides added. */
-    var m = JSON.parse(JSON.stringify(a)), rank = function (e) { return !e ? -1 : (e.s === 'done' ? 1000 : (+e.lv || 0) + 1); };
+    /* a = this phone, b = cloud. For every word keep the later answer (entries saved before v56 have no time:
+       the further-learned one wins), and everything both sides added. Joining the same copies again changes nothing. */
+    var ra = +a.rs || 0, rb = +b.rs || 0;
+    if (ra < rb) return mergeState(b, sinceReset(a, rb));
+    if (rb < ra) b = sinceReset(b, ra);
+    var m = JSON.parse(JSON.stringify(a)), rank = function (e) { return e.s === 'done' ? 1000 : (+e.lv || 0) + 1; };
+    var later = function (x, y) { var d = (+x.m || 0) - (+y.m || 0); return d ? d > 0 : rank(x) > rank(y); };
     m.prog = objs(m.prog); Object.keys(objs(b.prog)).forEach(function (l) {
       var bp = b.prog[l] || {}, mp = m.prog[l] || (m.prog[l] = { t: 0, st: {} });
-      mp.st = objs(mp.st); mp.t = Math.max(+mp.t || 0, +bp.t || 0);
-      Object.keys(objs(bp.st)).forEach(function (k) { if (rank(bp.st[k]) > rank(mp.st[k])) mp.st[k] = bp.st[k]; });
+      var qa = +mp.r || 0, qb = +bp.r || 0, r = Math.max(qa, qb), ta = +mp.t || 0, tb = +bp.t || 0, st = {};
+      var t = qa === qb ? Math.max(ta, tb) : (qa > qb ? ta : tb);
+      [[mp, qa, ta], [bp, qb, tb]].forEach(function (q) {
+        var src = objs(q[0].st);
+        Object.keys(src).forEach(function (k) {
+          var e = JSON.parse(JSON.stringify(src[k]));
+          if (q[1] < r && !(e.m > r)) return; /* answered before this language was reset */
+          if (e.due !== undefined) e.due += t - q[2]; /* the same number of cards is left as on its own device */
+          if (!st[k] || later(e, st[k])) st[k] = e;
+        });
+      });
+      mp.st = st; mp.t = t; if (r) mp.r = r;
     });
     m.days = objs(m.days); Object.keys(objs(b.days)).forEach(function (k) {
       var x = m.days[k], y = b.days[k], sc = function (d) { return d ? (d.c || 0) + (d.tk || 0) : -1; };
@@ -3243,23 +3542,13 @@
     var pa = objs(m.prem), pb = objs(b.prem); if ((+pb.until || 0) > (+pa.until || 0)) m.prem = pb;
     m.maxCombo = Math.max(+m.maxCombo || 0, +b.maxCombo || 0);
     ['native', 'target', 'skin', 'nick'].forEach(function (k) { if (!m[k] && b[k]) m[k] = b[k]; });
-    if (b.frz && (+b.frz.n || 0) > (+((m.frz || {}).n) || 0)) m.frz = b.frz;
+    if (b.frz) { /* earned = left + used, so a freeze used on one device is not given back by the other */
+      var fa = objs(m.frz), fb = b.frz, used = {}, num = function (f) { return (+f.n || 0) + Object.keys(objs(f.d)).length; };
+      [objs(fa.d), objs(fb.d)].forEach(function (d) { Object.keys(d).forEach(function (k) { used[k] = 1; }); });
+      m.frz = { n: Math.max(0, Math.max(num(fa), num(fb)) - Object.keys(used).length), d: used };
+      var fe = [fa.e, fb.e].filter(Boolean).sort().pop(); if (fe) m.frz.e = fe;
+    }
     return m;
-  }
-  function cloudSync(u) {
-    WTFB.load(u.uid).then(function (d) {
-      if (fbUser !== u) return;
-      var cloud = null; try { cloud = d && d.s ? JSON.parse(d.s) : null; } catch (e) {}
-      var mine = SY.uid === u.uid, dirty = !mine || (SY.mt || 0) > (SY.st || 0);
-      if (!cloud || typeof cloud !== 'object') { cloudPush(); return; }
-      if (mine && (+d.t || 0) <= (SY.st || 0)) { if (dirty) cloudPush(); return; }
-      var next = dirty && hasProgress(S) ? mergeState(S, cloud) : cloud, merged = next !== cloud;
-      var same = JSON.stringify(next) === JSON.stringify(S);
-      try { localStorage.setItem(KEY, JSON.stringify(next)); } catch (e) {}
-      SY.uid = u.uid; SY.st = +d.t || 0; SY.mt = merged ? Date.now() : SY.st; SY.got = 1; sySave();
-      var fin = function () { if (!same) location.reload(); else setAcct(); };
-      if (merged) { S = next; cloudPush().then(fin); } else fin();
-    }, function () { setAcct(); });
   }
   function acctMsg(t) { var n = $('acctMsg'); n.textContent = t || ''; n.hidden = !t; }
   function acctErr(e) {
@@ -3306,7 +3595,11 @@
   });
   $('acctOut').addEventListener('click', function () {
     var f = window.WTFB; if (!f) return;
-    cloudPush().then(function () { return f.out(); }).then(setAcct, setAcct);
+    var done = false, go = function () {
+      if (done || gone) return; done = true;
+      SY.bye = 1; sySave(); f.out().catch(function () { delete SY.bye; sySave(); setAcct(); });
+    };
+    cloudPush().then(go); setTimeout(go, 4000); /* no internet: the unsent answers are set aside */
   });
   /* ---------- delete account (Google Play requires it in the app) ---------- */
   function delMsg(t) { var n = $('delMsg'); n.textContent = t || ''; n.hidden = !t; }
@@ -3320,17 +3613,19 @@
     var periods = ['d' + dayKey()], d = new Date();
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
     for (var i = 0; i < 8; i++) { periods.push(dayKey(d)); d.setDate(d.getDate() - 7); }
-    clearTimeout(pushT);
-    f.wipe(u.uid, S.ref && S.ref.by, periods).then(function () { return f.delUser(); }).then(function () {
-      try { localStorage.removeItem(KEY); localStorage.removeItem(SYNCK); } catch (e) {}
+    /* first bring the phone up to date: if the account cannot be deleted after its data, nothing is lost */
+    cloudPush().then(function () { clearTimeout(pushT); return f.wipe(u.uid, S.ref && S.ref.by, periods); }).then(function () { return f.delUser(); }).then(function () {
+      gone = true;
+      try { localStorage.removeItem(KEY); localStorage.removeItem(SYNCK); localStorage.removeItem(ACCK + u.uid); localStorage.removeItem(ASIDEK + u.uid); } catch (e) {}
       location.reload();
     }, function (e) {
-      btn.disabled = false;
+      btn.disabled = false; cloudPush(true); /* the account stays, so its progress must be in the cloud again */
       delMsg(e && e.code === 'auth/requires-recent-login' ? 'For safety, sign out, sign in again and then delete the account.' : 'Could not delete. Check your connection and try again.');
     });
   });
-  document.addEventListener('visibilitychange', function () { if (document.hidden && fbUser && (SY.mt || 0) > (SY.st || 0)) cloudPush(); });
-  if (SY.uid || SY.pend) fbLoad().catch(function () {});
+  /* leaving the app: save; coming back: also pick up what other devices saved meanwhile */
+  document.addEventListener('visibilitychange', function () { if (fbUser && (!document.hidden || (SY.mt || 0) > (SY.st || 0))) cloudPush(); });
+  if (owner() || SY.pend) fbLoad().catch(function () {});
   if (SY.got) { delete SY.got; sySave(); setTimeout(function () { toast('Progress loaded from your account'); }, 600); }
 
   /* ---------- invites: 3 friends who each do 200 cards on their first day = 3 months unlimited ---------- */
@@ -3348,7 +3643,7 @@
   })();
   function refCards() { var d = S.ref && S.ref.d && S.days[S.ref.d]; return d ? Math.min(FREE_LIMIT, (d.c || 0) + (d.tk || 0)) : 0; }
   function refBanner() {
-    var on = !!(S.ref && !fbUser && !SY.uid && (!S.ref.d || S.ref.d === dayKey()));
+    var on = !!(S.ref && !fbUser && !owner() && (!S.ref.d || S.ref.d === dayKey()));
     $('refNote').hidden = !on;
   }
   function refReport() {
@@ -3366,7 +3661,7 @@
       return;
     }
     refBusy = true;
-    WTFB.refPut(r.by, u.uid, c, r.d, !r.sent).then(function () { refBusy = false; if (S.ref === r) { r.sent = c; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} } }, function () { refBusy = false; });
+    WTFB.refPut(r.by, u.uid, c, r.d, !r.sent).then(function () { refBusy = false; if (S.ref === r) { r.sent = c; keep(); } }, function () { refBusy = false; });
   }
   var refBusy = false, refChecked = false;
   function refGrant(list) {
@@ -3530,7 +3825,7 @@
     var u = fbUser; if (!u || !window.WTFB || !S.nick) return;
     var c = Math.min(20000, weekCards()), wk = weekKey(), dc = Math.min(20000, todayCards()), dk = 'd' + dayKey(), sig = wk + ':' + c + ':' + dk + ':' + dc + ':' + S.nick;
     if (S.lgs === sig) return;
-    Promise.all([WTFB.leaguePut(wk, u.uid, { n: S.nick, c: c }), dc ? WTFB.leaguePut(dk, u.uid, { n: S.nick, c: dc }) : null]).then(function () { S.lgs = sig; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }, function () {});
+    Promise.all([WTFB.leaguePut(wk, u.uid, { n: S.nick, c: c }), dc ? WTFB.leaguePut(dk, u.uid, { n: S.nick, c: dc }) : null]).then(function () { S.lgs = sig; keep(); }, function () {});
     /* tell friends whose link we opened that we are in their league */
     var fr = Object.keys(S.friends || {}); if (S.ref && S.ref.by) fr.push(S.ref.by);
     fr.forEach(function (o) { if (o !== u.uid && !(S.frs && S.frs[o])) WTFB.frAdd(o, u.uid).then(function () { S.frs = S.frs || {}; S.frs[o] = 1; }, function () {}); });
@@ -3546,12 +3841,12 @@
   function showLeague() {
     screen('league');
     var on = !!fbUser;
-    $('lgSignin').hidden = on || !!SY.uid;
+    $('lgSignin').hidden = on || (!!owner() && !SY.off);
     $('lgNickRow').hidden = !on || !!S.nick;
     if (on && !S.nick) $('lgNick').value = '';
     $('lgShareNote').hidden = true;
     lgRender(null);
-    if (!on) { if (SY.uid) fbLoad().then(function () { setTimeout(function () { if (!$('league').hidden && fbUser) showLeague(); }, 1500); }, function () {}); return; }
+    if (!on) { if (owner() && !SY.off) fbLoad().then(function () { setTimeout(function () { if (!$('league').hidden && fbUser) showLeague(); }, 1500); }, function () {}); return; }
     lgPush();
     var u = fbUser, tab = lgTab;
     $('lgSub').textContent = tab === 'fr' ? 'Cards this week. A new week starts on Monday.' : (tab === 'day' ? 'The 10 players with the most cards today.' : 'The 10 players with the most cards this week.');

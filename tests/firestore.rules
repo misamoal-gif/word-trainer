@@ -1,0 +1,91 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function verified() { return signedIn() && request.auth.token.email_verified == true; }
+
+    // Old progress copy (app versions before 59). Frozen: nobody can change it, so it stays as a backup.
+    // Old versions read it with "get", which is closed. The new version finds it with a query ("list") for the
+    // user's own document id; a query that could return anybody else's document is refused as a whole.
+    // It can be deleted only together with progress/{uid}: that is how version 59 deletes an account.
+    match /users/{uid} {
+      function newCopy() { return /databases/$(database)/documents/progress/$(uid); }
+      allow list: if isMe(uid) && request.query.limit == 1;
+      allow delete: if isMe(uid) && exists(newCopy()) && !existsAfter(newCopy());
+    }
+
+    // Progress, from version 59 on.
+    match /progress/{uid} {
+      function oldCopy() { return /databases/$(database)/documents/users/$(uid); }
+      function save(n) {
+        return request.resource.data.keys().hasOnly(['s', 't', 'v', 'n', 'from'])
+          && request.resource.data.s is string && request.resource.data.v == 2 && request.resource.data.n == n;
+      }
+      allow read, delete: if isMe(uid);
+      // First save: must name the time of the old copy (0 = there is none), so it cannot be made without having read it.
+      allow create: if isMe(uid) && save(1)
+        && request.resource.data.from == (exists(oldCopy()) ? get(oldCopy()).data.get('t', 0) : 0);
+      // Later saves: exactly one number higher, so an outdated save is refused.
+      allow update: if isMe(uid) && save(resource.data.n + 1)
+        && request.resource.data.from == resource.data.from;
+    }
+
+    // Invites. A friend counts for ONE inviter only, only with a confirmed email,
+    // only during the first 36 hours, and the card count can only go up (max 200).
+    match /refd/{friend} {
+      allow read, delete: if isMe(friend);
+      allow create: if isMe(friend) && verified()
+        && request.resource.data.keys().hasOnly(['by', 't'])
+        && request.resource.data.by is string
+        && request.resource.data.by != friend
+        && request.resource.data.t == request.time;
+    }
+    match /refs/{inviter}/friends/{friend} {
+      function okCount() {
+        return request.resource.data.c is int
+          && request.resource.data.c >= 0 && request.resource.data.c <= 200;
+      }
+      allow read: if isMe(inviter);
+      allow delete: if isMe(inviter) || isMe(friend);
+      allow create: if isMe(friend) && verified() && inviter != friend
+        && request.resource.data.keys().hasOnly(['c', 'd', 't'])
+        && okCount()
+        && request.resource.data.d is string && request.resource.data.d.size() == 10
+        && request.resource.data.t == request.time
+        && !exists(/databases/$(database)/documents/refd/$(friend))
+        && getAfter(/databases/$(database)/documents/refd/$(friend)).data.by == inviter;
+      allow update: if isMe(friend) && verified()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['c'])
+        && okCount()
+        && request.resource.data.c >= resource.data.c
+        && request.time < resource.data.t + duration.value(36, 'h');
+    }
+
+    // League: everyone can see names and card counts; each player writes only their own entry.
+    match /league/{period}/p/{uid} {
+      allow read: if true;
+      allow delete: if isMe(uid);
+      allow create, update: if isMe(uid)
+        && request.resource.data.keys().hasOnly(['n', 'c'])
+        && request.resource.data.n is string && request.resource.data.n.size() <= 40
+        && request.resource.data.c is int
+        && request.resource.data.c >= 0 && request.resource.data.c <= 20000;
+    }
+
+    // League friends: fr/{owner}/l/{friend} = the friend opened the owner's link.
+    match /fr/{owner}/l/{friend} {
+      allow read: if isMe(owner);
+      allow create, update: if isMe(friend) && owner != friend
+        && request.resource.data.keys().hasOnly(['t']);
+      allow delete: if isMe(owner) || isMe(friend);
+    }
+
+    // Feedback: anyone can send, nobody can read from the app (read it in the Firebase console).
+    match /feedback/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['m', 't', 'nat', 'tgt', 'ui', 'u', 'e'])
+        && request.resource.data.m is string && request.resource.data.m.size() <= 1500
+        && (request.resource.data.u == '' || isMe(request.resource.data.u));
+    }
+  }
+}
