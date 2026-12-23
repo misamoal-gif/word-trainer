@@ -32,7 +32,7 @@ if (ANDROID) {
      Not the word "online": the page's voiceScore() takes it for a sign of a better voice, and these need internet */
   const label = (v) => {
     const m = /-x-([a-z0-9]+)-/i.exec(v.voiceURI);
-    return (m ? 'Google ' + m[1].toUpperCase() : v.voiceURI) + (v.localService ? '' : ' (internet)');
+    return (m ? 'Google ' + m[1].toUpperCase() : /-language$/.test(v.voiceURI) ? 'Google ' + v.lang : v.voiceURI) + (v.localService ? '' : ' (internet)');
   };
   const synth = {
     speaking: false, pending: false, paused: false,
@@ -62,7 +62,7 @@ if (ANDROID) {
   const load = (left) => TextToSpeech.getSupportedVoices().then((r) => {
     if (!r.voices.length) throw 0;
     voices = r.voices.map((v, index) => ({ name: label(v), lang: v.lang, localService: v.localService, voiceURI: v.voiceURI, default: false, index }))
-      .sort((a, b) => b.localService - a.localService); /* voices that work without internet first */
+      .sort((a, b) => b.localService - a.localService || /-language$/.test(b.voiceURI) - /-language$/.test(a.voiceURI)); /* first those that work without internet, and of them the phone's own choice */
     events.dispatchEvent(new Event('voiceschanged'));
   }).catch(() => { if (left) setTimeout(() => load(left - 1), 500); });
   load(20);
