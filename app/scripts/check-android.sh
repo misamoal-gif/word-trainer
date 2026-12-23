@@ -4,17 +4,22 @@
 set -eu
 APK=$1; PKG=com.misamoal.wordtrainer; OUT=check; mkdir -p $OUT
 SDK=${ANDROID_HOME:-/usr/local/lib/android/sdk}; export PATH=$SDK/platform-tools:$SDK/emulator:$SDK/cmdline-tools/latest/bin:$PATH
+export ANDROID_AVD_HOME=$HOME/avd; mkdir -p "$ANDROID_AVD_HOME" # otherwise avdmanager and the emulator may look in different folders
+# whatever happens, the log ends with small screenshots as base64 text, because a log is easier to reach than an artifact
+finish() { code=$?; [ $code = 0 ] || { tail -40 $OUT/emulator.log; grep -E ' E/|AndroidRuntime|Capacitor' $OUT/logcat.txt 2>/dev/null | tail -60; }; bash "$(dirname "$0")/print-images.sh" $OUT; exit $code; }
+trap finish EXIT
 IMG="system-images;android-35;google_apis;x86_64"
 yes | sdkmanager --install emulator platform-tools "$IMG" > /dev/null
 echo no | avdmanager create avd -n t -k "$IMG" -d pixel_6 --force > /dev/null
 emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -partition-size 4096 > $OUT/emulator.log 2>&1 &
-timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+sleep 15; pgrep -f 'qemu-system|emulator' > /dev/null || { echo "the emulator did not start"; exit 1; }
+timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
 sleep 10
 adb shell cmd connectivity airplane-mode enable
-adb shell pm list packages | grep -c . 
+adb shell pm list packages | grep -c .
 adb install "$APK"
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
-adb logcat -c; adb logcat -v brief > $OUT/logcat.txt & 
+adb logcat -c; adb logcat -v brief > $OUT/logcat.txt &
 start() { # number of finished self-tests to wait for
   adb shell am start -W -n $PKG/.MainActivity
   sleep 4; adb exec-out screencap -p > $OUT/start-$1.png
