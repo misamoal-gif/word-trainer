@@ -1,0 +1,176 @@
+/* Word Trainer inside the Android and iPhone app. Runs before the page's own code and gives it, through the phone, what a
+   browser would give: voices, speech recognition, sharing, Google sign-in. Also the Back button and the daily reminder.
+   The page itself (index.html in the repository root) is the same as on the site; scripts/build-www.mjs makes the few edits. */
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import { App } from '@capacitor/app';
+import { Share } from '@capacitor/share';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { TextToSpeech } from '@capacitor-community/text-to-speech';
+import { SpeechRecognition } from '@capacitor-community/speech-recognition';
+
+const STATE = 'woordtrainer-v2', REMINDER = 'wt-app-reminder';
+const ANDROID = Capacitor.getPlatform() === 'android';
+const $ = (id) => document.getElementById(id);
+const shown = (id) => { const e = $(id); return !!e && !e.hidden; };
+const put = (name, value) => { try { Object.defineProperty(window, name, { value, configurable: true, writable: true }); } catch (e) { window[name] = value; } };
+
+/* ---------- Google sign-in ---------- */
+/* Android: MainActivity's GoogleSignIn plugin. iPhone: waits for the Apple account and its own client id (see README). */
+const GoogleSignIn = registerPlugin('GoogleSignIn');
+window.WTNATIVE = {
+  google: () => GoogleSignIn.signIn({ serverClientId: '380782741273-atea779vraodkfg37g8kqiroo429jv7p.apps.googleusercontent.com' }).then((r) => r.idToken, (e) => {
+    const c = e && e.code;
+    throw { code: c === 'CANCELED' ? 'auth/popup-closed-by-user' : c === 'NETWORK' ? 'auth/network-request-failed' : 'auth/internal-error', message: e && e.message };
+  })
+};
+
+/* ---------- voices (Android's web view has none; on the iPhone the web view's own voices work) ---------- */
+if (ANDROID) {
+  let voices = [], turn = 0;
+  const events = new EventTarget();
+  /* the phone gives every voice of a language the same name; the app remembers the chosen voice by its name, so make it unique.
+     Not the word "online": the page's voiceScore() takes it for a sign of a better voice, and these need internet */
+  const label = (v) => {
+    const m = /-x-([a-z0-9]+)-/i.exec(v.voiceURI);
+    return (m ? 'Google ' + m[1].toUpperCase() : v.voiceURI) + (v.localService ? '' : ' (internet)');
+  };
+  const synth = {
+    speaking: false, pending: false, paused: false,
+    getVoices: () => voices,
+    resume: () => {}, pause: () => {},
+    addEventListener: (t, f) => events.addEventListener(t, f),
+    removeEventListener: (t, f) => events.removeEventListener(t, f),
+    cancel: () => { turn++; if (synth.speaking) { synth.speaking = false; TextToSpeech.stop().catch(() => {}); } },
+    speak: (u) => {
+      const me = ++turn;
+      synth.speaking = true;
+      if (u.onstart) u.onstart({});
+      TextToSpeech.speak({ text: u.text, lang: u.lang, rate: u.rate, pitch: u.pitch, volume: u.volume, voice: u.voice ? u.voice.index : -1 }).then(() => {
+        if (me !== turn) return;
+        synth.speaking = false; if (u.onend) u.onend({});
+      }, (e) => {
+        if (me !== turn) return;
+        synth.speaking = false;
+        /* no such language on the phone: the page has already said so and how to add it */
+        if (u.onerror) u.onerror({ error: /not supported/i.test((e && e.message) || '') ? 'canceled' : 'synthesis-failed' });
+      });
+    }
+  };
+  put('speechSynthesis', synth);
+  put('SpeechSynthesisUtterance', function (text) { this.text = text || ''; this.lang = ''; this.rate = 1; this.pitch = 1; this.volume = 1; this.voice = null; });
+  /* the phone's speech engine needs a moment to start; voices added later in the phone's settings appear after a return to the app */
+  const load = (left) => TextToSpeech.getSupportedVoices().then((r) => {
+    if (!r.voices.length) throw 0;
+    voices = r.voices.map((v, index) => ({ name: label(v), lang: v.lang, localService: v.localService, voiceURI: v.voiceURI, default: false, index }))
+      .sort((a, b) => b.localService - a.localService); /* voices that work without internet first */
+    events.dispatchEvent(new Event('voiceschanged'));
+  }).catch(() => { if (left) setTimeout(() => load(left - 1), 500); });
+  load(20);
+  App.addListener('resume', () => load(2));
+}
+
+/* ---------- speech recognition: the part of the browser's interface that listenVoice() uses ---------- */
+const errorCode = (m) => (/permission|denied/i.test(m) ? 'not-allowed' : /restricted|not available|unavailable/i.test(m) ? 'service-not-allowed'
+  : /network|server/i.test(m) ? 'network' : /audio|microphone/i.test(m) ? 'audio-capture' : /no match|no speech/i.test(m) ? 'no-speech'
+    : /understand/i.test(m) ? 'language-not-supported' : 'unknown');
+class Recognition {
+  constructor() { this.lang = 'en-US'; this.maxAlternatives = 5; this.over = false; }
+  start() {
+    this.listen().then((alts) => {
+      if (this.over) return; this.over = true;
+      if (alts.length) this.onresult({ results: [alts.map((transcript) => ({ transcript }))] });
+      else this.onerror({ error: 'no-speech' });
+      this.onend();
+    }, (e) => {
+      if (this.over) return; this.over = true;
+      this.onerror({ error: errorCode(String((e && e.message) || e)) }); this.onend();
+    });
+  }
+  async listen() {
+    if (!(await SpeechRecognition.available()).available) throw new Error('not available');
+    let p = await SpeechRecognition.checkPermissions();
+    if (p.speechRecognition !== 'granted') p = await SpeechRecognition.requestPermissions();
+    if (p.speechRecognition !== 'granted') throw new Error('permission');
+    if (this.over) return [];
+    const opt = { language: this.lang, maxResults: this.maxAlternatives, popup: false };
+    if (ANDROID) return (await SpeechRecognition.start({ ...opt, partialResults: false })).matches || [];
+    /* the iPhone never stops by itself: take what it has heard after a short silence */
+    let heard = [], timer, finish;
+    const end = new Promise((ok) => { finish = ok; });
+    const wait = (ms) => { clearTimeout(timer); timer = setTimeout(finish, ms); };
+    const h = await SpeechRecognition.addListener('partialResults', (r) => { if (r.matches && r.matches.length) { heard = r.matches; wait(1200); } });
+    try { await SpeechRecognition.start({ ...opt, partialResults: true }); wait(6000); await end; } finally { h.remove(); SpeechRecognition.stop().catch(() => {}); }
+    return heard;
+  }
+  abort() { if (this.over) return; this.over = true; SpeechRecognition.stop().catch(() => {}); }
+}
+put('SpeechRecognition', Recognition);
+
+/* ---------- sharing ---------- */
+Object.defineProperty(navigator, 'share', { value: (d) => Share.share({ title: d.title, text: d.text, url: d.url }), configurable: true });
+
+/* ---------- daily reminder: a notification from the app instead of a calendar file ---------- */
+const nativeLang = () => { try { return JSON.parse(localStorage.getItem(STATE)).native || 'en'; } catch (e) { return 'en'; } };
+const translated = (list) => fetch('i18n/' + nativeLang() + '.json').then((r) => r.json()).catch(() => ({})).then((d) => list.map((t) => d[t] || t));
+function reminderShow(msg) {
+  const t = localStorage.getItem(REMINDER);
+  $('setRemV').textContent = t ? 'Every day at ' + t : 'Off';
+  if (t) $('remTime').value = t;
+  $('remOff').hidden = !t;
+  $('remMsg').textContent = msg || ''; $('remMsg').hidden = !msg;
+}
+const reminderCancel = () => LocalNotifications.cancel({ notifications: [{ id: 1 }] }).catch(() => {});
+async function reminderOn() {
+  const time = $('remTime').value || '19:00', [hour, minute] = time.split(':').map(Number);
+  let p = await LocalNotifications.checkPermissions();
+  if (p.display !== 'granted') p = await LocalNotifications.requestPermissions();
+  if (p.display !== 'granted') { reminderShow('Notifications are off for this app. Allow them in the phone settings.'); return; }
+  const [name, title, body] = await translated(['Daily reminder', 'Time for your words 🔥', '5 minutes are enough to keep your streak.']);
+  await reminderCancel();
+  if (ANDROID) await LocalNotifications.createChannel({ id: 'reminder', name, importance: 4 });
+  await LocalNotifications.schedule({ notifications: [{ id: 1, title, body, channelId: 'reminder', schedule: { on: { hour, minute }, allowWhileIdle: true } }] });
+  localStorage.setItem(REMINDER, time); reminderShow();
+}
+async function reminderOff() { await reminderCancel(); localStorage.removeItem(REMINDER); reminderShow(); }
+
+/* ---------- privacy policy: opens over the app, so that the app does not lose its place ---------- */
+function privacyOpen() {
+  const box = document.createElement('div'); box.id = 'appPage';
+  box.innerHTML = '<button type="button" aria-label="Close">✕</button><iframe src="privacy.html" title="Privacy policy"></iframe>';
+  box.firstChild.addEventListener('click', privacyClose);
+  document.body.appendChild(box);
+}
+function privacyClose() { const b = $('appPage'); if (b) b.remove(); return !!b; }
+
+/* ---------- Android's Back button ---------- */
+function back() {
+  if (privacyClose()) return;
+  const boxes = { ownAsk: null, dictBox: 'dictNo', modePick: 'mpCancel', tourBox: 'tourSkip' };
+  for (const b of Object.keys(boxes)) if (shown(b)) { if (boxes[b]) $(boxes[b]).click(); return; }
+  const now = document.querySelector('main > section:not([hidden])'), id = now && now.id;
+  if (id === 'menu') { App.minimizeApp(); return; }
+  if (id === 'study') { $('btnLang').click(); return; }
+  if (id === 'limit') { $('limMenu').click(); return; }
+  if (id === 'natPick' || id === 'goalPick') {
+    let s = {}; try { s = JSON.parse(localStorage.getItem(STATE)) || {}; } catch (e) {}
+    if (s.native && s.target) { $('btnLang').click(); return; }
+  }
+  const b = now && now.querySelector('.back');
+  if (b) b.click(); else App.minimizeApp();
+}
+if (ANDROID) App.addListener('backButton', back);
+
+/* The page's own listeners sit on the buttons; these run first, on the way down, and replace them. */
+document.addEventListener('click', (e) => {
+  const at = (sel) => e.target.closest && e.target.closest(sel);
+  const run = at('#remGo') ? reminderOn : at('#remOff') ? reminderOff : at('#setPrivacy') ? privacyOpen : null;
+  if (!run) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  Promise.resolve(run()).catch(() => reminderShow('Something went wrong. Try again.'));
+}, true);
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (!localStorage.getItem(STATE) && localStorage.getItem(REMINDER)) { reminderCancel(); localStorage.removeItem(REMINDER); } /* "Start from scratch" */
+  reminderShow();
+  if (!ANDROID) $('acctGoogle').hidden = true;
+});

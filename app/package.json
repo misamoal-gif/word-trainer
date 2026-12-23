@@ -1,0 +1,26 @@
+{
+  "name": "word-trainer-app",
+  "private": true,
+  "version": "1.1.0",
+  "description": "Word Trainer for Android and iPhone: the web app with everything bundled inside (Capacitor)",
+  "scripts": {
+    "www": "node scripts/build-www.mjs",
+    "sync": "npm run www && cap sync",
+    "test": "node scripts/test-www.mjs"
+  },
+  "dependencies": {
+    "@capacitor-community/speech-recognition": "9.0.0",
+    "@capacitor-community/text-to-speech": "9.0.0",
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1",
+    "@capacitor/local-notifications": "9.0.1",
+    "@capacitor/share": "9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1",
+    "esbuild": "0.28.2",
+    "firebase": "13.5.1"
+  }
+}
