@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 24 }
       - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: 21 }
+        with: { distribution: temurin, java-version: 21, cache: gradle, cache-dependency-path: 'app/android/**/*.gradle' }
       - name: Build the release version with the self-test inside, signed with a throwaway key
         working-directory: app
         run: |
@@ -32,7 +32,8 @@ jobs:
           keytool -genkeypair -keystore test.jks -storepass testtest -keypass testtest -alias upload -keyalg RSA -validity 30 -dname CN=test
           printf 'storeFile=test.jks\nstorePassword=testtest\nkeyAlias=upload\nkeyPassword=testtest\n' > keystore.properties
           chmod +x gradlew
-          ./gradlew assembleRelease --console=plain -q
+          # Maven Central sometimes answers "429 Too Many Requests" to GitHub's machines: wait and go on from what is downloaded
+          for n in 1 2 3 4; do ./gradlew assembleRelease --console=plain -q 2> gradle.err && break; tail -30 gradle.err; [ $n = 4 ] && exit 1; grep -q 429 gradle.err || exit 1; sleep $((n * 45)); done
           ls -la app/build/outputs/apk/release
       - name: Start it on a virtual Android without internet
         run: |
