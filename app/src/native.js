@@ -136,7 +136,7 @@ async function reminderOff() { await reminderCancel(); localStorage.removeItem(R
 
 /* ---------- privacy policy and terms: open over the app, so that the app does not lose its place ---------- */
 const PAGES = 'a[href="privacy.html"], a[href="terms.html"]';
-/* Not an iframe: after one was opened, Android's Back button no longer reached the app. The page has its own styles, so it goes into a shadow root. */
+/* Not an iframe, so that Capacitor's bridge is not loaded a second time. The page has its own styles, so it goes into a shadow root. */
 async function pageOpen(file) {
   const page = new DOMParser().parseFromString(await (await fetch(file)).text(), 'text/html');
   pageClose();

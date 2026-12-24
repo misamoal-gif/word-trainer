@@ -38,7 +38,7 @@ grep -E 'FATAL EXCEPTION|AndroidRuntime' $OUT/logcat.txt | grep $PKG && { echo "
 node app/scripts/check-result.mjs $OUT/result.txt android
 grep -q $PKG $OUT/focus-menu.txt || { echo "Back left the app from the study screen"; exit 1; }
 grep -q $PKG $OUT/focus-left.txt && { echo "Back did not leave from the menu"; exit 1; }
-# Back once more and more often, because it failed in 2 of 4 runs without a change of the app; the log of a failure is printed
+# Back in six more starts: on 2026-12-24 it was ignored at the first start on 2 of 10 virtual phones, cause not found; a failure prints the log
 miss=0
 for n in 3 4 5 6 7 8; do
   adb shell am force-stop $PKG; adb logcat -c; start_n=$(grep -c 'SELFTEST {' $OUT/logcat.txt || true); start $((start_n + 1))

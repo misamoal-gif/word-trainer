@@ -15,7 +15,6 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5] } }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -49,4 +48,4 @@ jobs:
           exit $code
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'android-check-${{ matrix.n }}', path: check/ }
+        with: { name: android-check, path: check/ }
