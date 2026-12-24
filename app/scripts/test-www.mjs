@@ -105,6 +105,20 @@ const tests = {
     await p.tap1('#lvlList .tile:nth-child(2)'); await p.back1(); eq(await p.evaluate(() => document.querySelector('#modePick').hidden), true, 'mode question');
     await p.back1(); eq((await p.calls('App.minimizeApp')).length, 1, 'leave'); return p;
   },
+  'terms, privacy policy and account deletion open over the app; Back returns to the same screen': async () => {
+    const p = await open(READY), page = () => p.evaluate(() => { const f = document.querySelector('#appPage iframe'); return f && f.contentWindow.location.pathname; });
+    await p.tap1('#btnSet'); await p.tap1('#setTerms'); eq(await page(), '/terms.html', 'terms in settings');
+    await p.back1(); eq([await page(), await p.screen()], [null, 'settings'], 'back to settings'); await p.back1();
+    await p.evaluate(() => { document.querySelectorAll('main > section').forEach((s) => { s.hidden = s.id !== 'league'; }); document.querySelector('#lgJoin').hidden = false; });
+    await p.tap1('#league .lgterms'); eq(await page(), '/terms.html', 'terms in the league');
+    await p.back1(); eq([await page(), await p.screen()], [null, 'league'], 'back to the league');
+    for (const f of ['terms', 'privacy']) { /* every link inside these pages leads to a page that is in the app */
+      const bad = await p.evaluate(async (n) => { const d = new DOMParser().parseFromString(await (await fetch(n + '.html')).text(), 'text/html'), out = [];
+        for (const a of d.querySelectorAll('a[href$=".html"]')) if (!(await fetch(a.getAttribute('href'))).ok) out.push(a.getAttribute('href')); return out; }, f);
+      eq(bad, [], 'links in ' + f);
+    }
+    return p;
+  },
   'progress is still there after a restart': async () => {
     const p = await open(READY); await p.study(); await p.tap1('#opts [data-right]'); await wait(700); await p.reload(); await wait(600);
     eq(await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('woordtrainer-v2')).prog.nl.st).length), 1, 'words'); return p;

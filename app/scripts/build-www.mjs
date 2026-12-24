@@ -31,8 +31,7 @@ edit('<button type="button" class="primary" id="remGo">Add to my calendar</butto
 edit(/<script>\nif \('serviceWorker' in navigator\) \{[\s\S]*?<\/script>\n/.exec(html)?.[0] ?? 'service worker script', ''); /* the files are already on the phone */
 writeFileSync(join(www, 'index.html'), html);
 
-for (const f of ['privacy.html', 'dialogs.json', 'an.js']) cpSync(join(site, f), join(www, f));
-if (existsSync(join(site, 'terms.html'))) cpSync(join(site, 'terms.html'), join(www, 'terms.html'));
+for (const f of ['privacy.html', 'terms.html', 'delete-account.html', 'dialogs.json', 'an.js']) cpSync(join(site, f), join(www, f));
 for (const d of ['data', 'natives', 'ex', 'i18n', 'icons', 'pic', 'pics']) if (existsSync(join(site, d))) cpSync(join(site, d), join(www, d), { recursive: true });
 for (const l of readdirSync(join(site, 'audio'))) { /* 43,000 files: links instead of copies */
   mkdirSync(join(www, 'audio', l), { recursive: true });

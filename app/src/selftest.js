@@ -10,6 +10,12 @@ const checks = {
   study: async () => { await click('#btnStart'); await click('#lvlList .tile:nth-child(2)'); await click('#modePick:not([hidden]) .mpopt.on'); await click('#opts [data-right]'); await wait(700); return Object.keys(JSON.parse(localStorage.getItem(STATE)).prog.nl.st).length; },
   voices: async () => { for (let i = 0; i < 20 && !speechSynthesis.getVoices().length; i++) await wait(500); return speechSynthesis.getVoices().length; },
   reminder: async () => { if (window.Capacitor.getPlatform() !== 'android') return 'skipped'; el('#remGo').click(); await wait(1500); const l = await window.Capacitor.Plugins.LocalNotifications.getPending(); if (l.notifications.length !== 1) throw new Error('pending ' + l.notifications.length + ' ' + el('#remMsg').textContent); return el('#setRemV').textContent; },
+  pages: async () => { /* the real web view: each page opens over the app and has its own text */
+    for (const [link, text] of [['#setTerms', 'Terms of use'], ['#setPrivacy', 'Privacy']]) {
+      await click(link); await wait(700); const f = el('#appPage iframe'); if (!f || !f.contentDocument.body.textContent.includes(text)) throw new Error(link);
+      await click('#appPage button'); if (el('#appPage')) throw new Error('not closed');
+    }
+    return 2; },
   room: async () => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)'; document.body.appendChild(d); const s = getComputedStyle(d); return s.paddingTop + '/' + s.paddingBottom; }
 };
 addEventListener('load', async () => {
