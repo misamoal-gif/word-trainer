@@ -12,8 +12,10 @@ concurrency:
   cancel-in-progress: true
 jobs:
   iphone:
-    runs-on: xcode-27 # Capacitor 9 needs Xcode 27
-    timeout-minutes: 60
+    # GitHub is often short of the xcode-27 Macs; the Intel ones have Xcode 26.6, which is enough for this check
+    strategy: { fail-fast: false, matrix: { mac: [xcode-27, macos-26-intel] } }
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -30,4 +32,4 @@ jobs:
         run: bash app/scripts/check-iphone.sh /tmp/dd/Build/Products/Debug-iphonesimulator/App.app
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: iphone-check, path: check/ }
+        with: { name: 'iphone-check-${{ matrix.mac }}', path: check/ }
