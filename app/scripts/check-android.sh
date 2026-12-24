@@ -38,4 +38,13 @@ grep -E 'FATAL EXCEPTION|AndroidRuntime' $OUT/logcat.txt | grep $PKG && { echo "
 node app/scripts/check-result.mjs $OUT/result.txt android
 grep -q $PKG $OUT/focus-menu.txt || { echo "Back left the app from the study screen"; exit 1; }
 grep -q $PKG $OUT/focus-left.txt && { echo "Back did not leave from the menu"; exit 1; }
+# Back once more and more often, because it failed in 2 of 4 runs without a change of the app; the log of a failure is printed
+miss=0
+for n in 3 4 5 6 7 8; do
+  adb shell am force-stop $PKG; adb logcat -c; start_n=$(grep -c 'SELFTEST {' $OUT/logcat.txt || true); start $((start_n + 1))
+  sleep $((n % 3)); adb shell input keyevent 4; sleep 4; adb shell input keyevent 4; sleep 3
+  if adb shell dumpsys window | grep mCurrentFocus | grep -q $PKG; then miss=$((miss + 1)); echo "--- Back ignored, start $n"; adb logcat -d -v time | sed -n '/SELFTEST {/,$p' | grep -v 'Handling local request' | cut -c1-300 | head -120; adb exec-out screencap -p > $OUT/ignored-$n.png
+  else echo "start $n: Back works"; fi
+done
+[ $miss = 0 ] || { echo "Back was ignored in $miss of 6 starts"; exit 1; }
 echo "ok: starts and works without internet, keeps progress, Back button works"
