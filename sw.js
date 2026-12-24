@@ -1,11 +1,12 @@
 /* Word Trainer service worker: офлайн-режим.
    При изменении файлов сайта поменяйте номер версии CACHE (например, v2),
    чтобы у пользователей обновился кэш. */
-const CACHE = 'woordtrainer-v59';
+const CACHE = 'woordtrainer-v60';
 const ASSETS = [
   './',
   'index.html',
   'privacy.html',
+  'terms.html',
   'dialogs.json',
   'manifest.webmanifest',
   'icons/icon-192.png',
