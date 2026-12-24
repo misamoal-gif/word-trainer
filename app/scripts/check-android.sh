@@ -38,7 +38,7 @@ grep -E 'FATAL EXCEPTION|AndroidRuntime' $OUT/logcat.txt | grep $PKG && { echo "
 node app/scripts/check-result.mjs $OUT/result.txt android
 grep -q $PKG $OUT/focus-menu.txt || { echo "Back left the app from the study screen"; exit 1; }
 grep -q $PKG $OUT/focus-left.txt && { echo "Back did not leave from the menu"; exit 1; }
-# Back in six more starts: on 2026-12-24 it was ignored at the first start on 2 of 10 virtual phones, cause not found; a failure prints the log
+# Back in eight more starts, half of them first starts: on 2026-12-24 it was ignored on 2 phones, cause not found, then worked 54 times of 54
 miss=0
 for n in 3 4 5 6 7 8 10 12; do
   # every second start is a first start again, with empty storage
