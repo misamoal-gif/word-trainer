@@ -8,6 +8,11 @@ const checks = {
   recordings: async () => { for (const f of SAMPLES) { const a = new Audio(f); a.muted = false; await a.play(); for (let i = 0; i < 40 && !(a.currentTime > 0.1); i++) await wait(50); if (!(a.currentTime > 0.1)) throw new Error('silent ' + f); a.pause(); } return SAMPLES.length; },
   account: async () => { await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'fb.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); return new Promise((ok) => window.WTFB.onUser((u) => ok(u ? 'signed in' : 'ready'))); },
   study: async () => { await click('#btnStart'); await click('#lvlList .tile:nth-child(2)'); await click('#modePick:not([hidden]) .mpopt.on'); await click('#opts [data-right]'); await wait(700); return Object.keys(JSON.parse(localStorage.getItem(STATE)).prog.nl.st).length; },
+  pictures: async () => { /* 20 pictures of every language, and the one on the card that was just answered */
+    let n = 0; const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.naturalWidth > 99 ? ok() : no(new Error('small ' + src))); i.onerror = () => no(new Error('no ' + src)); i.src = src; });
+    for (const c of LANGS) { const all = Object.values(await (await fetch('pics/' + c + '.json')).json()); for (let i = 0; i < 20; i++) { await load('pic/' + all[Math.floor(i * all.length / 20)] + '.webp'); n++; } }
+    const card = [...document.querySelectorAll('#study img')].find((i) => i.getAttribute('src').startsWith('pic/') && i.offsetParent); if (!card || !card.naturalWidth) throw new Error('none on the card');
+    return n; },
   voices: async () => { for (let i = 0; i < 20 && !speechSynthesis.getVoices().length; i++) await wait(500); return speechSynthesis.getVoices().length; },
   reminder: async () => { if (window.Capacitor.getPlatform() !== 'android') return 'skipped'; el('#remGo').click(); await wait(1500); const l = await window.Capacitor.Plugins.LocalNotifications.getPending(); if (l.notifications.length !== 1) throw new Error('pending ' + l.notifications.length + ' ' + el('#remMsg').textContent); return el('#setRemV').textContent; },
   pages: async () => { /* the real web view: each page opens over the app and has its own text */
