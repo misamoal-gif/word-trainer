@@ -99,18 +99,23 @@ const tests = {
   },
   'Back button goes one screen back and leaves from the menu': async () => {
     const p = await open(READY); await p.study(); await p.back1(); eq(await p.screen(), 'menu', 'from study');
-    await p.tap1('#btnSet'); await p.tap1('#setPrivacy'); eq(await p.evaluate(() => !!document.querySelector('#appPage iframe')), true, 'privacy page');
+    await p.tap1('#btnSet'); await p.tap1('#setPrivacy'); eq(await p.evaluate(() => document.querySelector('#appPage').dataset.page), 'privacy.html', 'privacy page');
     await p.back1(); eq([await p.evaluate(() => !!document.querySelector('#appPage')), await p.screen()], [false, 'settings'], 'from privacy');
     await p.back1(); eq(await p.screen(), 'menu', 'from settings'); eq((await p.calls('App.minimizeApp')).length, 0, 'left too early');
     await p.tap1('#lvlList .tile:nth-child(2)'); await p.back1(); eq(await p.evaluate(() => document.querySelector('#modePick').hidden), true, 'mode question');
     await p.back1(); eq((await p.calls('App.minimizeApp')).length, 1, 'leave'); return p;
   },
   'terms, privacy policy and account deletion open over the app; Back returns to the same screen': async () => {
-    const p = await open(READY), page = () => p.evaluate(() => { const f = document.querySelector('#appPage iframe'); return f && f.contentWindow.location.pathname; });
-    await p.tap1('#btnSet'); await p.tap1('#setTerms'); eq(await page(), '/terms.html', 'terms in settings');
+    const p = await open(READY), page = () => p.evaluate(() => { const f = document.querySelector('#appPage'); return f && f.lastChild.shadowRoot.querySelector('h1') && f.dataset.page; });
+    await p.tap1('#btnSet'); await p.tap1('#setTerms'); eq(await page(), 'terms.html', 'terms in settings');
     await p.back1(); eq([await page(), await p.screen()], [null, 'settings'], 'back to settings'); await p.back1();
     await p.evaluate(() => { document.querySelectorAll('main > section').forEach((s) => { s.hidden = s.id !== 'league'; }); document.querySelector('#lgJoin').hidden = false; });
-    await p.tap1('#league .lgterms'); eq(await page(), '/terms.html', 'terms in the league');
+    await p.tap1('#league .lgterms'); eq(await page(), 'terms.html', 'terms in the league');
+    const press = (h) => p.evaluate((q) => document.querySelector('#appPage').lastChild.shadowRoot.querySelector(`a[href="${q}"]`).click(), h);
+    await press('#uk'); eq(await p.evaluate(() => document.querySelector('#appPage').lastChild.scrollTop > 500), true, 'jump to a language');
+    if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/terms.png' });
+    await press('privacy.html'); await wait(300); eq(await page(), 'privacy.html', 'from terms to privacy');
+    await press('delete-account.html'); await wait(300); eq(await page(), 'delete-account.html', 'from privacy to account deletion');
     await p.back1(); eq([await page(), await p.screen()], [null, 'league'], 'back to the league');
     for (const f of ['terms', 'privacy']) { /* every link inside these pages leads to a page that is in the app */
       const bad = await p.evaluate(async (n) => { const d = new DOMParser().parseFromString(await (await fetch(n + '.html')).text(), 'text/html'), out = [];

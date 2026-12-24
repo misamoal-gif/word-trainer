@@ -21,8 +21,8 @@ edit('</head>', `<style>
   input, textarea { -webkit-user-select: text; user-select: text; }
   .wl-in { padding-top: calc(28px + env(safe-area-inset-top, 0px)); padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
   #appPage { position: fixed; inset: 0; z-index: 50; background: #FFF6EA; padding: calc(56px + env(safe-area-inset-top, 0px)) 0 env(safe-area-inset-bottom, 0px); box-sizing: border-box; }
-  #appPage iframe { width: 100%; height: 100%; border: 0; }
-  #appPage button { position: absolute; right: 12px; top: calc(6px + env(safe-area-inset-top, 0px)); width: 44px; height: 44px; border: 0; border-radius: 12px; background: #1B1033; color: #FFD23F; font-size: 1.125rem; }
+  #appPage > div { height: 100%; overflow-y: auto; text-align: start; }
+  #appPage > button { position: absolute; right: 12px; top: calc(6px + env(safe-area-inset-top, 0px)); width: 44px; height: 44px; border: 0; border-radius: 12px; background: #1B1033; color: #FFD23F; font-size: 1.125rem; }
 </style>
 </head>`);
 edit("location.href.split('#')[0].split('?')[0] + '?ref='", "'https://misamoal-gif.github.io/word-trainer/?ref='"); /* a friend gets the site's address, not the app's inner one */

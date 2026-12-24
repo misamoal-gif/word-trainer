@@ -136,12 +136,21 @@ async function reminderOff() { await reminderCancel(); localStorage.removeItem(R
 
 /* ---------- privacy policy and terms: open over the app, so that the app does not lose its place ---------- */
 const PAGES = 'a[href="privacy.html"], a[href="terms.html"]';
-function pageOpen(link) {
+/* Not an iframe: after one was opened, Android's Back button no longer reached the app. The page has its own styles, so it goes into a shadow root. */
+async function pageOpen(file) {
+  const page = new DOMParser().parseFromString(await (await fetch(file)).text(), 'text/html');
   pageClose();
-  const box = document.createElement('div'); box.id = 'appPage';
-  box.innerHTML = '<button type="button" aria-label="Close">✕</button><iframe></iframe>';
-  box.lastChild.title = link.textContent.trim(); box.lastChild.src = link.getAttribute('href');
+  const box = document.createElement('div'); box.id = 'appPage'; box.dataset.page = file;
+  box.innerHTML = '<button type="button" aria-label="Close">✕</button><div></div>';
   box.firstChild.addEventListener('click', pageClose);
+  const root = box.lastChild.attachShadow({ mode: 'open' }), style = document.createElement('style'), body = document.createElement('div');
+  style.textContent = page.querySelector('style').textContent.replace(/:root/g, ':host').replace(/^(\s*)body\b/m, '$1.body');
+  body.className = 'body'; body.lang = page.documentElement.lang; body.append(...page.body.childNodes); root.append(style, body);
+  root.addEventListener('click', (e) => {
+    const a = e.target.closest('a'), to = a ? a.getAttribute('href') : '';
+    if (to[0] === '#') { e.preventDefault(); root.getElementById(to.slice(1)).scrollIntoView(); }
+    else if (/^[\w-]+\.html$/.test(to)) { e.preventDefault(); pageOpen(to); }
+  });
   document.body.appendChild(box);
 }
 function pageClose() { const b = $('appPage'); if (b) b.remove(); return !!b; }
@@ -167,7 +176,7 @@ if (ANDROID) App.addListener('backButton', back);
 /* The page's own listeners sit on the buttons; these run first, on the way down, and replace them. */
 document.addEventListener('click', (e) => {
   const at = (sel) => e.target.closest && e.target.closest(sel);
-  const run = at('#remGo') ? reminderOn : at('#remOff') ? reminderOff : at(PAGES) ? () => pageOpen(at(PAGES)) : null;
+  const run = at('#remGo') ? reminderOn : at('#remOff') ? reminderOff : at(PAGES) ? () => pageOpen(at(PAGES).getAttribute('href')) : null;
   if (!run) return;
   e.preventDefault(); e.stopImmediatePropagation();
   Promise.resolve(run()).catch(() => reminderShow('Something went wrong. Try again.'));

@@ -12,7 +12,7 @@ const checks = {
   reminder: async () => { if (window.Capacitor.getPlatform() !== 'android') return 'skipped'; el('#remGo').click(); await wait(1500); const l = await window.Capacitor.Plugins.LocalNotifications.getPending(); if (l.notifications.length !== 1) throw new Error('pending ' + l.notifications.length + ' ' + el('#remMsg').textContent); return el('#setRemV').textContent; },
   pages: async () => { /* the real web view: each page opens over the app and has its own text */
     for (const [link, text] of [['#setTerms', 'Terms of use'], ['#setPrivacy', 'Privacy']]) {
-      await click(link); await wait(700); const f = el('#appPage iframe'); if (!f || !f.contentDocument.body.textContent.includes(text)) throw new Error(link);
+      await click(link); await wait(700); const f = el('#appPage'); if (!f || !f.lastChild.shadowRoot.textContent.includes(text)) throw new Error(link);
       await click('#appPage button'); if (el('#appPage')) throw new Error('not closed');
     }
     return 2; },
