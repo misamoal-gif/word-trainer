@@ -437,6 +437,10 @@
   @media (prefers-reduced-motion: reduce) { .conf { display: none; } .shake, .combo { animation: none; } }
   #prompt { padding-right: 120px; }
   .pic { font-size: 3.5rem; line-height: 1; margin: 0 0 -6px; }
+  .pic.drawn { margin: 0; }
+  .pic img { display: block; width: min(40vw, 170px); height: auto; aspect-ratio: 1; border-radius: 22px; margin: 2px auto 0; box-shadow: 0 6px 18px rgba(27, 16, 51, 0.14); animation: picIn 0.3s ease-out; }
+  @keyframes picIn { from { transform: scale(0.86); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .pic img { animation: none; } }
   .ex { background: var(--accent-soft); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
   .exl { margin: 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   .ext { margin: 0; font: 700 1.0625rem/1.4 var(--display); color: var(--fg); }
@@ -1658,6 +1662,30 @@
   /* ---------- pictures, examples ---------- */
   var EMO = {"cat": "🐱", "dog": "🐶", "horse": "🐴", "cow": "🐮", "pig": "🐷", "sheep": "🐑", "goat": "🐐", "chicken": "🐔", "duck": "🦆", "bird": "🐦", "fish": "🐟", "mouse": "🐭", "rabbit": "🐰", "bear": "🐻", "lion": "🦁", "tiger": "🐯", "elephant": "🐘", "monkey": "🐒", "snake": "🐍", "frog": "🐸", "bee": "🐝", "butterfly": "🦋", "spider": "🕷️", "wolf": "🐺", "fox": "🦊", "giraffe": "🦒", "zebra": "🦓", "camel": "🐫", "turtle": "🐢", "shark": "🦈", "whale": "🐋", "dolphin": "🐬", "owl": "🦉", "penguin": "🐧", "insect": "🐛", "animal": "🐾", "pet": "🐾", "apple": "🍎", "banana": "🍌", "orange": "🍊", "lemon": "🍋", "grape": "🍇", "grapes": "🍇", "strawberry": "🍓", "cherry": "🍒", "pear": "🍐", "peach": "🍑", "pineapple": "🍍", "watermelon": "🍉", "melon": "🍈", "tomato": "🍅", "potato": "🥔", "carrot": "🥕", "onion": "🧅", "garlic": "🧄", "corn": "🌽", "cucumber": "🥒", "mushroom": "🍄", "pepper": "🌶️", "fruit": "🍎", "vegetable": "🥦", "vegetables": "🥦", "bread": "🍞", "cheese": "🧀", "egg": "🥚", "meat": "🥩", "rice": "🍚", "soup": "🍲", "pizza": "🍕", "cake": "🍰", "chocolate": "🍫", "sugar": "🍬", "salt": "🧂", "butter": "🧈", "milk": "🥛", "water": "💧", "coffee": "☕", "tea": "🍵", "juice": "🧃", "beer": "🍺", "wine": "🍷", "ice cream": "🍦", "sandwich": "🥪", "salad": "🥗", "pasta": "🍝", "sausage": "🌭", "honey": "🍯", "food": "🍽️", "breakfast": "🍳", "lunch": "🥪", "dinner": "🍽️", "house": "🏠", "home": "🏠", "door": "🚪", "window": "🪟", "bed": "🛏️", "chair": "🪑", "table": "🪑", "sofa": "🛋️", "key": "🔑", "kitchen": "🍳", "bathroom": "🛁", "toilet": "🚽", "shower": "🚿", "bath": "🛁", "soap": "🧼", "towel": "🧺", "toothbrush": "🪥", "mirror": "🪞", "lamp": "💡", "light": "💡", "clock": "🕰️", "watch": "⌚", "phone": "📱", "telephone": "☎️", "mobile phone": "📱", "computer": "💻", "laptop": "💻", "television": "📺", "tv": "📺", "camera": "📷", "book": "📖", "pen": "🖊️", "pencil": "✏️", "paper": "📄", "letter": "✉️", "newspaper": "📰", "bag": "👜", "school": "🏫", "teacher": "🧑‍🏫", "student": "🧑‍🎓", "doctor": "🧑‍⚕️", "hospital": "🏥", "police": "👮", "car": "🚗", "bus": "🚌", "train": "🚆", "plane": "✈️", "airplane": "✈️", "airport": "✈️", "bicycle": "🚲", "bike": "🚲", "boat": "⛵", "ship": "🚢", "taxi": "🚕", "truck": "🚚", "motorbike": "🏍️", "road": "🛣️", "street": "🛣️", "bridge": "🌉", "station": "🚉", "ticket": "🎫", "map": "🗺️", "city": "🏙️", "town": "🏘️", "village": "🏡", "shop": "🏪", "store": "🏪", "market": "🛒", "bank": "🏦", "hotel": "🏨", "restaurant": "🍽️", "church": "⛪", "park": "🏞️", "beach": "🏖️", "sea": "🌊", "river": "🏞️", "lake": "🏞️", "mountain": "⛰️", "forest": "🌲", "tree": "🌳", "flower": "🌸", "grass": "🌿", "leaf": "🍃", "sun": "☀️", "moon": "🌙", "star": "⭐", "sky": "🌌", "cloud": "☁️", "rain": "🌧️", "snow": "❄️", "wind": "💨", "fire": "🔥", "ice": "🧊", "storm": "⛈️", "rainbow": "🌈", "weather": "🌦️", "hot": "🔥", "cold": "🥶", "summer": "☀️", "winter": "❄️", "spring": "🌷", "autumn": "🍂", "fall": "🍂", "money": "💰", "heart": "❤️", "love": "❤️", "happy": "😊", "sad": "😢", "angry": "😠", "tired": "😴", "hungry": "😋", "sick": "🤒", "ill": "🤒", "afraid": "😨", "laugh": "😂", "cry": "😢", "smile": "😊", "sleep": "😴", "eat": "🍽️", "drink": "🥤", "run": "🏃", "swim": "🏊", "read": "📖", "write": "✍️", "sing": "🎤", "dance": "💃", "music": "🎵", "song": "🎵", "guitar": "🎸", "piano": "🎹", "film": "🎬", "movie": "🎬", "photo": "📷", "game": "🎮", "ball": "⚽", "football": "⚽", "soccer": "⚽", "basketball": "🏀", "tennis": "🎾", "sport": "🏅", "gift": "🎁", "present": "🎁", "party": "🎉", "birthday": "🎂", "baby": "👶", "child": "🧒", "boy": "👦", "girl": "👧", "man": "👨", "woman": "👩", "family": "👪", "mother": "👩", "father": "👨", "friend": "🧑‍🤝‍🧑", "head": "🙂", "eye": "👁️", "ear": "👂", "nose": "👃", "mouth": "👄", "tooth": "🦷", "hand": "✋", "foot": "🦶", "leg": "🦵", "arm": "💪", "hair": "💇", "face": "🙂", "shirt": "👕", "t-shirt": "👕", "dress": "👗", "shoe": "👟", "shoes": "👟", "hat": "🎩", "coat": "🧥", "jacket": "🧥", "trousers": "👖", "jeans": "👖", "sock": "🧦", "glasses": "👓", "umbrella": "☂️", "ring": "💍", "red": "🟥", "blue": "🟦", "green": "🟩", "yellow": "🟨", "black": "⬛", "white": "⬜", "brown": "🟫", "purple": "🟪", "one": "1️⃣", "two": "2️⃣", "three": "3️⃣", "four": "4️⃣", "five": "5️⃣", "six": "6️⃣", "seven": "7️⃣", "eight": "8️⃣", "nine": "9️⃣", "ten": "🔟", "zero": "0️⃣", "hello": "👋", "goodbye": "👋", "bye": "👋", "thank you": "🙏", "thanks": "🙏", "please": "🙏", "yes": "👍", "no": "👎", "ok": "👌", "time": "⏰", "day": "🌞", "night": "🌙", "morning": "🌅", "evening": "🌆", "week": "📅", "month": "📅", "year": "📅", "calendar": "📅", "holiday": "🏖️", "work": "💼", "job": "💼", "office": "🏢", "world": "🌍", "country": "🗺️", "earth": "🌍", "question": "❓", "idea": "💡"};
   function emoFor(w) { var k = String(w.en || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/^(to|the|a|an) /, '').trim(); return EMO[k] || ''; }
+  /* drawn pictures (tools: word-pictures/): pics/<lang>.json = {word: file}, pic/<file>.webp; words without one keep their emoji */
+  var PX = {};
+  function loadPx(code) {
+    if (PX[code]) return;
+    PX[code] = {};
+    fetch('pics/' + code + '.json').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+      PX[code] = j;
+      if (code === S.target && cur && !$('study').hidden) picFor(!$('pic').hidden || picOpen());
+    }).catch(function () { delete PX[code]; });
+  }
+  /* before the answer a picture may only repeat a meaning that is already on the card, never give it away */
+  function picOpen() { return answered || curMode === 'art' || (curDir === 'nt' && curMode !== 'mc_ear' && curMode !== 'ear_type' && curMode !== 'cloze'); }
+  function picFor(open) {
+    var box = $('pic'), f = !cur.mine && (PX[S.target] || {})[cur.w], em = emoFor(cur);
+    var emo = function () { box.classList.remove('drawn'); box.textContent = em; box.hidden = !em || !open; };
+    if (!f) { emo(); return; }
+    var src = 'pic/' + f + '.webp', old = box.querySelector('img');
+    if (!old || old.getAttribute('src') !== src) {
+      var im = document.createElement('img'); im.alt = ''; im.width = im.height = 400; im.decoding = 'async';
+      im.onerror = function () { if (box.contains(im)) emo(); };
+      box.textContent = ''; box.appendChild(im); im.src = src; /* while hidden it loads ahead */
+    }
+    box.classList.add('drawn'); box.hidden = !open;
+  }
   var EX = {};
   function loadEx(code) {
     if (EX[code]) return;
@@ -1945,7 +1973,7 @@
     var tn = curDir === 'tn', ear = curMode === 'mc_ear' || curMode === 'ear_type', mc = curMode.indexOf('mc_') === 0;
     $('prompt').textContent = { mc_tn: 'Choose the translation', mc_nt: 'Choose the word in ' + lg.name, mc_ear: 'Listen and choose', ear_type: 'Listen and write in ' + lg.name }[curMode] || (tn ? ('Translate into ' + nat.name) : ('Write in ' + lg.name));
     $('word').classList.toggle('ear', ear);
-    var em = emoFor(cur); $('pic').textContent = em; $('pic').hidden = !em || ear;
+    picFor(picOpen());
     $('ex').hidden = true;
     $('opts').hidden = !mc; $('form').hidden = mc;
     if (mc) buildOpts();
@@ -1986,7 +2014,7 @@
     $('prompt').textContent = curMode === 'art' ? 'Choose the article' : 'Fill in the missing word';
     wd.classList.remove('ear'); $('ex').hidden = true; $('form').hidden = true; $('opts').hidden = false;
     $('micAskRow').hidden = true; $('micRes').hidden = true; showListen(false);
-    var em = emoFor(cur); $('pic').textContent = em; $('pic').hidden = !em || curMode === 'cloze';
+    picFor(picOpen());
     var right, labels = [];
     if (curMode === 'art') {
       var a = artInfo(cur);
@@ -2119,7 +2147,7 @@
     repReset();
     $('after').hidden = false;
     $('ans').disabled = true;
-    var em2 = emoFor(cur); if (em2) { $('pic').textContent = em2; $('pic').hidden = false; }
+    picFor(true);
     var ex = exFor(cur);
     if (ex) {
       var et = $('exT'); et.textContent = ''; et.setAttribute('lang', S.target); et.setAttribute('dir', byCode(S.target).rtl ? 'rtl' : 'ltr');
@@ -2279,6 +2307,7 @@
     setDir(S.dir);
     setPlay(S.play);
     buildLevels();
+    loadPx(S.target);
     loadEx(S.target);
     var n0 = todayCards(); $('todayPill').textContent = '🎯 ' + Math.min(n0, S.goal) + '/' + S.goal; $('todayPill').classList.toggle('done', n0 >= S.goal);
     show();
