@@ -7,7 +7,7 @@ APK=$1; PKG=com.misamoal.wordtrainer; OUT=check; mkdir -p $OUT
 SDK=${ANDROID_HOME:-/usr/local/lib/android/sdk}; export PATH=$SDK/platform-tools:$SDK/emulator:$SDK/cmdline-tools/latest/bin:$PATH
 export ANDROID_AVD_HOME=$HOME/avd; mkdir -p "$ANDROID_AVD_HOME" # otherwise avdmanager and the emulator may look in different folders
 # whatever happens, the log ends with small screenshots as base64 text, because a log is easier to reach than an artifact
-finish() { code=$?; [ $code = 0 ] || pgrep -f qemu-system > /dev/null || { echo "the emulator died (GPU=${GPU:-}, SOUND=${SOUND:-})"; code=75; }; [ $code = 0 ] || { tail -40 $OUT/emulator.log; grep -E ' E/|AndroidRuntime|Capacitor' $OUT/logcat.txt 2>/dev/null | tail -60; }; bash "$(dirname "$0")/print-images.sh" $OUT; exit $code; }
+finish() { code=$?; [ $code = 0 ] || pgrep -f qemu-system > /dev/null || { echo "the emulator died (GPU=${GPU:-}, SOUND=${SOUND:-})"; code=75; }; [ $code = 0 ] || { tail -40 $OUT/emulator.log; echo "--- after Back"; cut -c1-300 $OUT/after-back.txt 2>/dev/null; grep -E ' E/|AndroidRuntime|Capacitor' $OUT/logcat.txt 2>/dev/null | tail -60; }; bash "$(dirname "$0")/print-images.sh" $OUT; exit $code; }
 trap finish EXIT
 IMG="system-images;android-34;google_apis;x86_64"
 yes | sdkmanager --install emulator platform-tools "$IMG" > /dev/null
@@ -31,6 +31,7 @@ start 1; adb exec-out screencap -p > $OUT/study.png
 adb shell input keyevent 4; sleep 4; adb exec-out screencap -p > $OUT/menu.png
 adb shell dumpsys window | grep mCurrentFocus | tee $OUT/focus-menu.txt
 adb shell input keyevent 4; sleep 2; adb shell dumpsys window | grep mCurrentFocus | tee $OUT/focus-left.txt
+adb logcat -d -v time | sed -n '/SELFTEST {/,$p' | grep -vE 'Handling local request' | head -150 > $OUT/after-back.txt
 adb shell am force-stop $PKG; start 2
 grep -hoE '(SELFTEST \{.*|SCREEN \w+)' $OUT/logcat.txt | tee $OUT/result.txt
 grep -E 'FATAL EXCEPTION|AndroidRuntime' $OUT/logcat.txt | grep $PKG && { echo "the app crashed"; exit 1; }
