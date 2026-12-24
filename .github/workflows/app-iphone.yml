@@ -1,0 +1,33 @@
+# Builds the iPhone app (folder app/) and really starts it on a virtual iPhone. Nothing is published, no Apple account is needed.
+name: App iPhone
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['app/**', '.github/workflows/app-iphone.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: app-iphone-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  iphone:
+    runs-on: xcode-27 # Capacitor 9 needs Xcode 27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: Build for the simulator with the self-test inside
+        working-directory: app
+        run: |
+          xcodebuild -version
+          npm ci
+          WT_SELFTEST=1 npm run www
+          npx cap sync ios
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO -quiet build
+      - name: Start it on a virtual iPhone
+        run: bash app/scripts/check-iphone.sh /tmp/dd/Build/Products/Debug-iphonesimulator/App.app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone-check, path: check/ }

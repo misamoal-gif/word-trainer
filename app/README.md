@@ -13,7 +13,7 @@ Built with [Capacitor](https://capacitorjs.com) from the files in the repository
 - `scripts/build-www.mjs`: builds `www`; the few edits of `index.html` are listed there.
 - Signing: `android/keystore.properties` and the key are never committed. `WT_KEYSTORE_PROPERTIES` can point to them.
 - Version: `versionCode` and `versionName` in `android/app/build.gradle`; every upload to Google Play needs a higher `versionCode`.
-- The workflow `App` starts the app on a virtual Android (in airplane mode) and a virtual iPhone.
+- The workflows `App Android` and `App iPhone` start the app on a virtual Android (in airplane mode) and a virtual iPhone.
 
 Google sign-in works only after the app is registered in the Firebase project: package `com.misamoal.wordtrainer` with the
 SHA-1 of the Google Play signing certificate and of the upload key.
