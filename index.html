@@ -522,6 +522,14 @@
   .lgrow .lgn { flex: 1; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lgrow .lgc { font-family: var(--display); font-weight: 800; }
   .lgrow.me { outline: 3px solid var(--yellow); }
+  .lgrow .lgmore { flex: none; width: 44px; height: 44px; margin: -10px -8px -10px 0; border: 0; border-radius: 12px; background: none; color: var(--muted); font: 800 1.25rem/1 var(--display); }
+  .lgrow .lgmore:focus-visible { outline: 3px solid var(--yellow); }
+  .lgrow.hid .lgn { color: var(--muted); font-weight: 500; }
+  .lgact { margin-top: -2px; }
+  .lgact .row { flex: 1 1 100%; margin-top: 0; }
+  .lgjt { flex: 1 1 100%; font: 800 1.125rem/1.3 var(--display); }
+  .lgnick { flex: 1 1 100%; display: flex; flex-direction: column; gap: 6px; }
+  .lgterms { flex: 1 1 100%; color: inherit; font-weight: 700; padding: 6px 0; }
   .lgtabs { display: flex; gap: 6px; flex-wrap: wrap; }
   .lgtabs button { flex: 1 1 auto; border: 0; border-radius: 999px; padding: 9px 12px; font: 700 0.875rem var(--body); background: rgba(255,255,255,0.22); color: var(--onbg, #fff); }
   .lgtabs button.on { background: var(--surface); color: var(--fg); }
@@ -531,6 +539,7 @@
   #word .gap.filled { color: #12823A; border-bottom-style: solid; }
   .replink { display: block; margin: 2px auto 8px; background: none; border: 0; color: var(--fg); opacity: 0.7; font: 600 0.85rem/1.2 var(--body); text-decoration: underline; padding: 6px 10px; cursor: pointer; }
   .repbox { margin-bottom: 10px; }
+  .reprow { display: flex; flex-wrap: wrap; gap: 8px; }
   .repbox .chip[aria-pressed="true"] { background: #FFD23F; color: #1B1033; }
   .repbox input { flex: 1 1 100%; }
   .fbbox textarea { flex: 1 1 100%; font: 500 1rem/1.4 var(--body); padding: 10px; border-radius: 10px; border: 1.5px solid var(--line); resize: vertical; }
@@ -702,6 +711,7 @@
         <p class="vtip" id="fbMsg" hidden></p>
       </div>
       <a class="setbtn" id="setPrivacy" href="privacy.html" target="_blank" rel="noopener"><span>🔒 Privacy policy</span><small>What we store</small></a>
+      <a class="setbtn" id="setTerms" href="terms.html" target="_blank" rel="noopener"><span>📄 Terms of use</span><small>Rules of the app and the league</small></a>
     </div>
       <p class="label">Start over</p>
     <div class="setrow">
@@ -821,10 +831,16 @@
       <p class="vtip">Sign in to join the league with your friends.</p>
       <button type="button" class="primary" id="lgSignBtn">☁️ Sign in</button>
     </div>
-    <div class="remrow" id="lgNickRow" hidden>
-      <label for="lgNick">Your name for friends</label>
-      <input type="text" id="lgNick" maxlength="24" autocomplete="nickname" aria-label="Your name for friends">
-      <button type="button" class="primary" id="lgNickSave">Save</button>
+    <div class="remrow" id="lgJoin" hidden>
+      <b class="lgjt">Before you join the league</b>
+      <p class="vtip">Other players see your name and your number of cards. Choose a name that offends nobody and has no personal data, such as your full name, phone or address.</p>
+      <p class="vtip">Players who break the rules are removed from the league.</p>
+      <div class="lgnick" id="lgNickRow">
+        <label for="lgNick">Your name in the league</label>
+        <input type="text" id="lgNick" maxlength="24" autocomplete="nickname">
+      </div>
+      <a class="lgterms" href="terms.html" target="_blank" rel="noopener">Terms of use</a>
+      <button type="button" class="primary" id="lgJoinGo">I agree, join</button>
     </div>
     <div class="lgrows" id="lgRows"></div>
     <p class="sub2" id="lgEmpty" hidden>No friends here yet. Send your link: everyone who opens it joins your league.</p>
@@ -3736,12 +3752,13 @@
   }
 
   /* ---------- feedback: saved to Firestore 'feedback' (create-only), read in the Firebase console ---------- */
+  function fbData(m) { return { m: m.slice(0, 1500), t: Date.now(), nat: S.native || '', tgt: S.target || '', ui: (navigator.userAgent || '').slice(0, 200), u: fbUser ? fbUser.uid : '', e: fbUser ? (fbUser.email || '') : '' }; }
   function fbMsg(t) { var n = $('fbMsg'); n.textContent = t || ''; n.hidden = !t; }
   $('setFb').addEventListener('click', function () { var b = $('fbBox'); b.hidden = !b.hidden; fbMsg(''); if (!b.hidden) { fbLoad().catch(function () {}); $('fbText').focus(); } });
   $('fbSend').addEventListener('click', function () {
     var m = $('fbText').value.trim(); if (m.length < 3) { $('fbText').focus(); return; }
     var btn = $('fbSend'); btn.disabled = true; fbMsg('Sending…');
-    var data = { m: m.slice(0, 1500), t: Date.now(), nat: S.native || '', tgt: S.target || '', ui: (navigator.userAgent || '').slice(0, 200), u: fbUser ? fbUser.uid : '', e: fbUser ? (fbUser.email || '') : '' };
+    var data = fbData(m);
     fbLoad().then(function (f) { return f.feedback(data); }).then(function () {
       btn.disabled = false; $('fbText').value = ''; fbMsg('Thank you! We read every message. 💛');
     }, function () { btn.disabled = false; fbMsg('Could not send. Check your connection and try again.'); });
@@ -3767,7 +3784,7 @@
     var m = '[word] ' + (repR || 'other') + ' | ' + S.target + ': ' + cur.w + (cur.ro ? ' (' + cur.ro + ')' : '') + ' | ' + S.native + ': ' + (cur.gl || []).join(' / ') +
       ' | ' + (cur.lv || '') + (ex ? ' | ex: ' + (ex.t || ex[0] || '') : '') + (note ? ' | note: ' + note : '');
     var btn = $('repSend'); btn.disabled = true; msg.textContent = 'Sending…'; msg.hidden = false;
-    var data = { m: m.slice(0, 1500), t: Date.now(), nat: S.native || '', tgt: S.target || '', ui: (navigator.userAgent || '').slice(0, 200), u: fbUser ? fbUser.uid : '', e: fbUser ? (fbUser.email || '') : '' };
+    var data = fbData(m);
     fbLoad().then(function (f) { return f.feedback(data); }).then(function () {
       $('repBox').hidden = true; $('repBtn').hidden = true; toast('Thank you! We will check this word. 💛');
     }, function () { btn.disabled = false; msg.textContent = 'Could not send. Check your connection and try again.'; });
@@ -3851,7 +3868,7 @@
     return n;
   }
   function lgPush() {
-    var u = fbUser; if (!u || !window.WTFB || !S.nick) return;
+    var u = fbUser; if (!u || !window.WTFB || !S.nick || !S.flags.terms) return;
     var c = Math.min(20000, weekCards()), wk = weekKey(), dc = Math.min(20000, todayCards()), dk = 'd' + dayKey(), sig = wk + ':' + c + ':' + dk + ':' + dc + ':' + S.nick;
     if (S.lgs === sig) return;
     Promise.all([WTFB.leaguePut(wk, u.uid, { n: S.nick, c: c }), dc ? WTFB.leaguePut(dk, u.uid, { n: S.nick, c: dc }) : null]).then(function () { S.lgs = sig; keep(); }, function () {});
@@ -3871,11 +3888,13 @@
     screen('league');
     var on = !!fbUser;
     $('lgSignin').hidden = on || (!!owner() && !SY.off);
-    $('lgNickRow').hidden = !on || !!S.nick;
-    if (on && !S.nick) $('lgNick').value = '';
+    var ask = on && (!S.nick || !S.flags.terms); /* players from before the terms of use are asked too */
+    $('lgJoin').hidden = !ask; $('lgNickRow').hidden = !!S.nick; $('lgTabs').hidden = ask;
+    if (!S.nick) $('lgNick').value = '';
     $('lgShareNote').hidden = true;
     lgRender(null);
     if (!on) { if (owner() && !SY.off) fbLoad().then(function () { setTimeout(function () { if (!$('league').hidden && fbUser) showLeague(); }, 1500); }, function () {}); return; }
+    if (ask) { $('lgSub').textContent = ''; $('lgEmpty').hidden = true; return; }
     lgPush();
     var u = fbUser, tab = lgTab;
     $('lgSub').textContent = tab === 'fr' ? 'Cards this week. A new week starts on Monday.' : (tab === 'day' ? 'The 10 players with the most cards today.' : 'The 10 players with the most cards this week.');
@@ -3895,7 +3914,7 @@
       var inTop = false;
       list.forEach(function (p, i) {
         var me = p.id === u.uid; if (me) { inTop = true; p.c = Math.max(p.c || 0, mine); }
-        R.appendChild(lgRow(i + 1, me ? (S.nick || p.n) : p.n, p.c, me));
+        R.appendChild(lgRow(i + 1, me ? (S.nick || p.n) : p.n, p.c, me, p.id));
       });
       if (!list.length) { var e = document.createElement('p'); e.className = 'sub2'; e.textContent = 'Nobody has played yet. Be the first!'; R.appendChild(e); }
       if (!inTop && S.nick && mine > 0) {
@@ -3907,12 +3926,53 @@
       }
     }, function () { $('lgRows').textContent = ''; });
   }
-  function lgRow(place, name, c, me) {
-    var r = document.createElement('div'); r.className = 'lgrow' + (me ? ' me' : '');
+  function lgRow(place, name, c, me, id) {
+    var hid = !me && lgHidden(id), r = document.createElement('div'); r.className = 'lgrow' + (me ? ' me' : '') + (hid ? ' hid' : '');
     var a = document.createElement('span'); a.className = 'lgp'; a.textContent = place <= 3 ? ['🥇', '🥈', '🥉'][place - 1] : String(place);
-    var n = document.createElement('span'); n.className = 'lgn'; n.textContent = name || '?'; n.setAttribute('translate', 'no');
+    var n = document.createElement('span'); n.className = 'lgn';
+    if (!hid && name) n.setAttribute('translate', 'no');
+    n.textContent = hid ? 'Hidden player' : (name || (me ? 'You' : '?'));
     var cc = document.createElement('span'); cc.className = 'lgc'; cc.textContent = (c || 0) + ' 🃏';
-    r.appendChild(a); r.appendChild(n); r.appendChild(cc); return r;
+    r.appendChild(a); r.appendChild(n); r.appendChild(cc);
+    if (!me && id) {
+      var m = document.createElement('button'); m.type = 'button'; m.className = 'lgmore'; m.textContent = '⋯';
+      m.setAttribute('aria-label', 'Player options'); m.setAttribute('aria-expanded', 'false');
+      m.addEventListener('click', function () { lgOptions(r, m, id, name); });
+      r.appendChild(m);
+    }
+    return r;
+  }
+  /* hidden players: kept in S.flags ('hide:<uid>' = 1, or 0 after "Show again"), which every version already saves and syncs */
+  function lgHidden(id) { return S.flags['hide:' + id] === 1; }
+  function lgHide(id, on) { S.flags['hide:' + id] = on ? 1 : 0; save(); showLeague(); }
+  /* the ⋯ button: report a name (saved to 'feedback' like the other reports, starts with [name]) or only hide it on this account */
+  function lgOptions(row, btn, id, name) {
+    var old = document.querySelector('#lgRows .lgact'), same = old && old.previousSibling === row;
+    if (old) { old.previousSibling.querySelector('.lgmore').setAttribute('aria-expanded', 'false'); old.remove(); }
+    if (same) return;
+    btn.setAttribute('aria-expanded', 'true');
+    var box = document.createElement('div'); box.className = 'remrow repbox lgact'; row.after(box);
+    function add(cls, text, on, to) { var b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; b.addEventListener('click', on); (to || box).appendChild(b); return b; }
+    if (lgHidden(id)) { add('ghost', 'Show again', function () { lgHide(id, false); }); return; }
+    fbLoad().catch(function () {});
+    var why = '', q = document.createElement('p'), opts = document.createElement('div'), msg = document.createElement('p');
+    q.className = 'vtip'; q.textContent = 'What is wrong with this name?'; box.appendChild(q);
+    opts.className = 'reprow'; box.appendChild(opts);
+    [['offensive', 'Offensive name'], ['personal', 'Personal data'], ['other', 'Something else']].forEach(function (o) {
+      add('chip', o[1], function (e) {
+        why = o[0]; [].forEach.call(opts.children, function (x) { x.setAttribute('aria-pressed', x === e.currentTarget ? 'true' : 'false'); });
+      }, opts).setAttribute('aria-pressed', 'false');
+    });
+    var send = add('primary', 'Report name', function () {
+      msg.hidden = false;
+      if (!why) { msg.textContent = 'Choose what is wrong.'; return; }
+      send.disabled = true; msg.textContent = 'Sending…';
+      fbLoad().then(function (f) { return f.feedback(fbData('[name] ' + why + ' | ' + name + ' | ' + id)); }).then(function () {
+        toast('Thank you! We will check this name. You no longer see it.'); lgHide(id, true);
+      }, function () { send.disabled = false; msg.textContent = 'Could not send. Check your connection and try again.'; });
+    });
+    add('ghost', 'Only hide this player', function () { lgHide(id, true); });
+    msg.className = 'vtip'; msg.hidden = true; box.appendChild(msg);
   }
   [].forEach.call(document.querySelectorAll('#lgTabs button'), function (b) {
     b.addEventListener('click', function () {
@@ -3924,14 +3984,10 @@
   function lgRender(list) {
     var R = $('lgRows'); R.textContent = '';
     if (!list) return;
-    var me = { id: 'me', n: S.nick || 'You', c: weekCards(), me: 1 };
+    var me = { c: weekCards(), me: 1 };
     var all = list.concat([me]).sort(function (a, b) { return (b.c || 0) - (a.c || 0); });
     all.forEach(function (p, i) {
-      var r = document.createElement('div'); r.className = 'lgrow' + (p.me ? ' me' : '');
-      var a = document.createElement('span'); a.className = 'lgp'; a.textContent = i < 3 ? ['🥇', '🥈', '🥉'][i] : String(i + 1);
-      var n = document.createElement('span'); n.className = 'lgn'; n.textContent = p.me ? (S.nick || 'You') : (p.n || '?'); if (p.me && !S.nick) n.removeAttribute('translate'); n.setAttribute('translate', 'no'); if (p.me && !S.nick) n.removeAttribute('translate');
-      var c = document.createElement('span'); c.className = 'lgc'; c.textContent = (p.c || 0) + ' 🃏';
-      r.appendChild(a); r.appendChild(n); r.appendChild(c); R.appendChild(r);
+      R.appendChild(lgRow(i + 1, p.me ? S.nick : p.n, p.c, p.me, p.id));
       if (p.me) lgRank = [i + 1, all.length];
     });
     $('lgEmpty').hidden = all.length > 1;
@@ -3939,9 +3995,12 @@
   $('btnLeague').addEventListener('click', showLeague);
   $('backLg').addEventListener('click', showMenu);
   $('lgSignBtn').addEventListener('click', function () { showSettings(); $('acctBox').hidden = false; fbLoad().catch(function () {}); try { $('acctBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} });
-  $('lgNickSave').addEventListener('click', function () {
-    var v = $('lgNick').value.replace(/\s+/g, ' ').trim().slice(0, 24); if (v.length < 2) { $('lgNick').focus(); return; }
-    S.nick = v; S.lgs = ''; save(); showLeague();
+  $('lgJoinGo').addEventListener('click', function () {
+    if (!S.nick) {
+      var v = $('lgNick').value.replace(/\s+/g, ' ').trim().slice(0, 24); if (v.length < 2) { $('lgNick').focus(); return; }
+      S.nick = v;
+    }
+    S.flags.terms = 1; S.lgs = ''; save(); showLeague();
   });
   $('lgShare').addEventListener('click', function () { shareInvite($('lgShareNote')); });
 

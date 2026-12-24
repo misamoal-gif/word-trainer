@@ -6,6 +6,7 @@ const ASSETS = [
   './',
   'index.html',
   'privacy.html',
+  'terms.html',
   'dialogs.json',
   'manifest.webmanifest',
   'icons/icon-192.png',
