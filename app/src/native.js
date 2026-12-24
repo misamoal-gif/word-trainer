@@ -134,18 +134,21 @@ async function reminderOn() {
 }
 async function reminderOff() { await reminderCancel(); localStorage.removeItem(REMINDER); reminderShow(); }
 
-/* ---------- privacy policy: opens over the app, so that the app does not lose its place ---------- */
-function privacyOpen() {
+/* ---------- privacy policy and terms: open over the app, so that the app does not lose its place ---------- */
+const PAGES = 'a[href="privacy.html"], a[href="terms.html"]';
+function pageOpen(link) {
+  pageClose();
   const box = document.createElement('div'); box.id = 'appPage';
-  box.innerHTML = '<button type="button" aria-label="Close">✕</button><iframe src="privacy.html" title="Privacy policy"></iframe>';
-  box.firstChild.addEventListener('click', privacyClose);
+  box.innerHTML = '<button type="button" aria-label="Close">✕</button><iframe></iframe>';
+  box.lastChild.title = link.textContent.trim(); box.lastChild.src = link.getAttribute('href');
+  box.firstChild.addEventListener('click', pageClose);
   document.body.appendChild(box);
 }
-function privacyClose() { const b = $('appPage'); if (b) b.remove(); return !!b; }
+function pageClose() { const b = $('appPage'); if (b) b.remove(); return !!b; }
 
 /* ---------- Android's Back button ---------- */
 function back() {
-  if (privacyClose()) return;
+  if (pageClose()) return;
   const boxes = { ownAsk: null, dictBox: 'dictNo', modePick: 'mpCancel', tourBox: 'tourSkip' };
   for (const b of Object.keys(boxes)) if (shown(b)) { if (boxes[b]) $(boxes[b]).click(); return; }
   const now = document.querySelector('main > section:not([hidden])'), id = now && now.id;
@@ -164,7 +167,7 @@ if (ANDROID) App.addListener('backButton', back);
 /* The page's own listeners sit on the buttons; these run first, on the way down, and replace them. */
 document.addEventListener('click', (e) => {
   const at = (sel) => e.target.closest && e.target.closest(sel);
-  const run = at('#remGo') ? reminderOn : at('#remOff') ? reminderOff : at('#setPrivacy') ? privacyOpen : null;
+  const run = at('#remGo') ? reminderOn : at('#remOff') ? reminderOff : at(PAGES) ? () => pageOpen(at(PAGES)) : null;
   if (!run) return;
   e.preventDefault(); e.stopImmediatePropagation();
   Promise.resolve(run()).catch(() => reminderShow('Something went wrong. Try again.'));
