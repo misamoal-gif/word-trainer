@@ -493,6 +493,7 @@
   .mpwrap[hidden] { display: none; }
   .mpbox { background: #FFF6E5; color: #1B1033; border-radius: 24px; padding: 18px 16px 14px; width: 100%; max-width: 520px; max-height: 92vh; overflow: auto; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); }
   .mpbox .q { margin: 0 0 4px; color: #1B1033; }
+  #ownWho { overflow-wrap: anywhere; } /* a long email stays inside the box */
   .mplist { display: flex; flex-direction: column; gap: 8px; }
   .mpopt { display: flex; align-items: center; gap: 12px; text-align: left; background: #fff; color: #1B1033; border: 2px solid transparent; border-radius: 16px; padding: 12px 14px; font: inherit; cursor: pointer; box-shadow: 0 3px 0 rgba(27,16,51,0.12); }
   .mpopt:hover, .mpopt:focus-visible { border-color: var(--s1, #FF6B35); }
@@ -1086,7 +1087,7 @@
 (function () {
   /* Word data. Row: [word, level, english, russian, romanization, us-variant, ukrainian, topics] */
   var DATA = {};
-  var COUNTS = {"en": 4815, "nl": 3210, "tr": 3169, "es": 3170, "uk": 3257, "fr": 3117, "de": 3345, "pt": 3346, "it": 3241, "pl": 3237, "zh": 3171, "ar": 3111, "hu": 3204};
+  var COUNTS = {"en": 4815, "nl": 3210, "tr": 3169, "es": 3169, "uk": 3257, "fr": 3117, "de": 3345, "pt": 3346, "it": 3241, "pl": 3237, "zh": 3171, "ar": 3111, "hu": 3204};
 
   var LANGS = [
     { code: 'en', name: 'English', own: 'English', tts: 'en-GB', note: 'UK and US' },
@@ -1446,6 +1447,7 @@
   function audioMode(t) { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) {} }
   var spkOk = false, spkTm = 0, IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   function speak(text, tag, rate) {
+    stopRec();
     if (!canSpeak) { note('This browser has no speech support. Try Chrome or Safari.'); return; }
     audioMode('playback');
     try {
@@ -1530,6 +1532,7 @@
   /* iPhone home-screen apps have no speech recognition (WebKit bug 225298): use the keyboard's dictation instead */
   var dictCb = null;
   function dictate(lang, btn, done) {
+    stopRec();
     try { if (synth) synth.cancel(); } catch (e) {}
     var inp = $('dictIn'), lg = byCode(S.target);
     inp.value = ''; inp.setAttribute('lang', lang); inp.setAttribute('dir', lg && lg.rtl ? 'rtl' : 'auto');
@@ -1546,6 +1549,7 @@
     if (IOS_APP || (!SR && IOS)) { dictate(lang, btn, done); return; }
     if (!SR) { done(null, 'Voice input is not supported in this browser. Try Chrome or Safari.'); return; }
     if (recog) { try { recog.abort(); } catch (e) {} recog = null; }
+    stopRec(); /* the microphone must not hear the recording */
     try { if (synth) synth.cancel(); } catch (e) {}
     audioMode('play-and-record');
     var r, called = false, iOS = IOS;
@@ -1846,7 +1850,7 @@
         for (var j = 0; j < all.length; j++) { all[j].disabled = true; if (all[j].getAttribute('data-right')) all[j].classList.add('right'); }
         if (!it[1]) b.classList.add('wrong');
         if (curMode !== 'mc_tn' && it[1]) say(0.9, '');
-        setTimeout(function () { finish(it[1] ? 'ok' : 'no'); }, it[1] ? 500 : 1000);
+        finishSoon(it[1] ? 'ok' : 'no', it[1] ? 500 : 1000);
       });
       box.appendChild(b);
     });
@@ -1935,6 +1939,7 @@
   }
 
   function show() {
+    finishNow();
     $('match').hidden = true;
     ['prompt', 'word'].forEach(function (id) { $(id).hidden = false; });
     if ((S.play === 'see_cards' || S.play === 'mix') && sinceMatch >= 8 && matchPool().length >= 5) { showMatch(); return; }
@@ -2050,7 +2055,7 @@
         for (var j = 0; j < all.length; j++) { all[j].disabled = true; if (all[j].getAttribute('data-right')) all[j].classList.add('right'); }
         if (!ok) b.classList.add('wrong');
         if (ok && curMode === 'cloze') { gapFill(right); speak(wd.textContent, lg.tts, 0.9); } else if (ok) say(0.9, '');
-        setTimeout(function () { finish(ok ? 'ok' : 'no'); }, ok ? 700 : 1100);
+        finishSoon(ok ? 'ok' : 'no', ok ? 700 : 1100);
       });
       box.appendChild(b);
     });
@@ -2059,7 +2064,7 @@
 
   /* text for the voice: some words are read wrongly on their own (a lone "I" or "y" is read as a letter name),
      notes in brackets are not read, and "…" is a pause */
-  var SAYFIX = { en: { 'I': 'eye' }, es: { 'y': 'i' } };
+  var SAYFIX = { en: { 'I': 'eye' }, es: { 'y': 'i' }, uk: { 'престижний': 'престижний.' } }; /* престижний: its file name would be the same as that of хтось */
   var NOEAR = { pl: { z: 1, w: 1 }, uk: { 'з': 1, 'в': 1 }, ar: { 'و': 1 } };
   function sayText(w, text) {
     var t = String(text || w.w), f = SAYFIX[S.target];
@@ -2076,7 +2081,9 @@
     if (dir && !cur.mine) playWord(dir, t, tag, rate); else speak(t, tag, rate);
   }
   /* recorded neural voice (tools/audio/gen_audio.py): audio/<lang>/<fnv1a(text)>.mp3; the phone's voice is the fallback */
-  var wAudio = null, wAudioOk = true;
+  var wAudio = null, wAudioOk = true, playN = 0;
+  /* also tells a recording that is still loading that it is no longer wanted */
+  function stopRec() { playN++; if (wAudio) try { wAudio.pause(); } catch (e) {} }
   function audioKey(t) {
     var b = unescape(encodeURIComponent(t)), h = 0x811c9dc5;
     for (var i = 0; i < b.length; i++) { h ^= b.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
@@ -2084,23 +2091,30 @@
   }
   function playWord(dir, t, tag, rate) {
     if (!wAudioOk || !window.Audio) { speak(t, tag, rate); return; }
+    stopRec();
     try { if (synth) synth.cancel(); } catch (e) {}
     audioMode('playback');
     try {
       if (!wAudio) wAudio = new Audio();
-      var a = wAudio, done = false;
-      try { a.pause(); } catch (e) {}
-      function fall() { if (done) return; done = true; speak(t, tag, rate); }
+      var a = wAudio, n = playN;
+      /* a recording stopped by the next one also ends with an error: that is no reason for the phone's voice */
+      function fall() { if (n === playN) speak(t, tag, rate); }
       a.onerror = fall;
       a.src = 'audio/' + dir + '/' + audioKey(t) + '.mp3';
       var r = rate && rate < 0.8 ? 0.75 : 1;
       a.playbackRate = r; a.defaultPlaybackRate = r;
       try { a.preservesPitch = true; a.webkitPreservesPitch = true; } catch (e) {}
       var p = a.play();
-      if (p && p.catch) p.catch(function (e) { if (e && e.name === 'NotAllowedError') fall(); else fall(); });
+      if (p && p.catch) p.catch(fall);
       note('');
     } catch (e) { speak(t, tag, rate); }
   }
+
+  /* A tapped card shows its colour for a moment before the answer screen. If the person moves on during that moment, the answer
+     is saved at once, so it always counts for the word that was asked. */
+  var late = null, lateT = 0;
+  function finishSoon(result, ms) { late = result; lateT = setTimeout(finishNow, ms); }
+  function finishNow() { if (!late) return; var r = late; late = null; clearTimeout(lateT); finish(r); }
 
   function finish(result) {
     var pr = P(), id = cur.id, s = pr.st[id], msg;
@@ -2180,9 +2194,10 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('[data-mic]') : null;
     if (!b || !cur) return;
-    var lg = byCode(S.target);
+    var lg = byCode(S.target), card = cur;
     micResult('near', '🎤 Listening… say: ' + cur.w);
     listenVoice(lg.tts, b, function (alts, err) {
+      if (cur !== card) return; /* another card is open by now */
       if (!alts) { if (err) micResult('bad', err); else $('micRes').hidden = true; return; }
       var r = bestSim(alts, [cur.w, cur.alt, cur.ro].filter(Boolean)), pc = Math.round(r.s * 100);
       track(function (d) { d.tk++; });
@@ -2196,8 +2211,9 @@
   $('mDone').addEventListener('click', show);
   $('micAns').addEventListener('click', function () {
     if (answered || !cur) return;
-    var lg = byCode(S.target);
+    var lg = byCode(S.target), card = cur;
     listenVoice(lg.tts, $('micAns'), function (alts, err) {
+      if (answered || cur !== card) return; /* already answered by typing, or another card is open */
       if (!alts) { note(err); return; }
       var r = bestSim(alts, [cur.w, cur.alt, cur.ro].filter(Boolean));
       $('ans').value = r.t;
@@ -2283,6 +2299,7 @@
   $('btnReset').addEventListener('click', function () { $('btnReset').hidden = true; $('confirm').hidden = false; });
   $('btnResetNo').addEventListener('click', function () { $('confirm').hidden = true; $('btnReset').hidden = false; });
   $('btnResetYes').addEventListener('click', function () {
+    finishNow();
     S.prog[S.target] = { t: 0, st: {}, r: resetTime() }; save();
     $('confirm').hidden = true; $('btnReset').hidden = false;
     show();
@@ -2431,11 +2448,13 @@
     sel.hidden = !list.length && voices.length > 0; $('voiceTest').hidden = sel.hidden;
   }
   function screen(id) {
+    finishNow();
     ['welcome', 'skinPick', 'goalPick', 'limit', 'settings', 'natPick', 'pick', 'menu', 'report', 'ltest', 'talk', 'study', 'words', 'addw', 'ftext', 'league'].forEach(function (k) { $(k).hidden = k !== id; });
     if (id !== 'settings') lastScreen = id;
     document.querySelector('.top').hidden = id === 'welcome';
     $('btnLang').hidden = id !== 'study';
     $('btnSet').hidden = id === 'welcome' || id === 'skinPick' || id === 'settings';
+    if (id !== 'study') stopRec();
     if (id !== 'study' && id !== 'talk' && synth) { try { synth.cancel(); } catch (e) {} }
     if (id !== 'study' && id !== 'talk' && recog) { try { recog.__off = true; recog.abort(); } catch (e) {} }
     if (id !== 'study' && id !== 'talk' && dictCb) { $('dictBox').hidden = true; dictCb = null; }
@@ -3013,7 +3032,7 @@
   var TK = null;
   var dict = { key: '', map: {}, maxLen: 1 };
   function buildDict() {
-    var key = S.target + '>' + S.native;
+    var key = S.target + '>' + S.native + '#' + WV;
     if (dict.key === key) return;
     var map = {}, mx = 1;
     words().forEach(function (w) {
@@ -3168,8 +3187,10 @@
   $('tHear').addEventListener('click', function () { if (TK && TK.cur) speak(TK.cur.tg[0], byCode(S.target).tts, 0.85); });
   $('tMic').addEventListener('click', function () {
     if (!TK || !TK.cur) return;
+    var line = TK.cur;
     $('tNote').hidden = false; $('tNote').textContent = '🎤 Listening…';
     listenVoice(byCode(S.target).tts, $('tMic'), function (alts, err) {
+      if (!TK || TK.cur !== line || $('tForm').hidden) return; /* already answered by typing */
       if (!alts) { $('tNote').textContent = err; return; }
       $('tNote').hidden = true;
       var r = bestSim(alts, [TK.cur.tg[0], TK.cur.tg[1]].filter(Boolean));
@@ -3655,11 +3676,8 @@
     /* Firebase deletes a sign-in account only shortly after signing in */
     if (Date.now() - f.signedAt() > 4 * 60 * 1000) { delMsg('For safety, sign out, sign in again and then delete the account.'); return; }
     var btn = $('delYes'); btn.disabled = true; delMsg('Deleting…');
-    var periods = ['d' + dayKey()], d = new Date();
-    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-    for (var i = 0; i < 8; i++) { periods.push(dayKey(d)); d.setDate(d.getDate() - 7); }
     /* first bring the phone up to date: if the account cannot be deleted after its data, nothing is lost */
-    cloudPush().then(function () { clearTimeout(pushT); return f.wipe(u.uid, S.ref && S.ref.by, periods); }).then(function () { return f.delUser(); }).then(function () {
+    cloudPush().then(function () { clearTimeout(pushT); return f.wipe(u.uid, S.ref && S.ref.by, lgPeriods()); }).then(function () { return f.delUser(); }).then(function () {
       gone = true;
       try { localStorage.removeItem(KEY); localStorage.removeItem(SYNCK); localStorage.removeItem(ACCK + u.uid); localStorage.removeItem(ASIDEK + u.uid); } catch (e) {}
       location.reload();
@@ -3668,8 +3686,17 @@
       delMsg(e && e.code === 'auth/requires-recent-login' ? 'For safety, sign out, sign in again and then delete the account.' : 'Could not delete. Check your connection and try again.');
     });
   });
+  /* every league list this account can be in: each day with cards and its week, and the last 8 weeks */
+  function lgPeriods() {
+    var set = {}, monday = function (d) { d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dayKey(d); };
+    Object.keys(S.days).concat(dayKey()).forEach(function (k) { if (!/^\d{4}-\d\d-\d\d$/.test(k)) return; set['d' + k] = 1; set[monday(new Date(k + 'T12:00:00'))] = 1; });
+    for (var i = 0; i < 8; i++) { var d = new Date(); d.setDate(d.getDate() - 7 * i); set[monday(d)] = 1; }
+    return Object.keys(set);
+  }
   /* leaving the app: save; coming back: also pick up what other devices saved meanwhile */
   document.addEventListener('visibilitychange', function () { if (fbUser && (!document.hidden || (SY.mt || 0) > (SY.st || 0))) cloudPush(); });
+  /* ask the browser not to clear saved progress when the phone runs low on space (Firefox would show a question, so not there) */
+  try { if (hasData(S) && navigator.storage && navigator.storage.persist && !/Firefox/.test(navigator.userAgent)) navigator.storage.persist().catch(function () {}); } catch (e) {}
   if (owner() || SY.pend) fbLoad().catch(function () {});
   if (SY.got) { delete SY.got; sySave(); setTimeout(function () { toast('Progress loaded from your account'); }, 600); }
 
@@ -4041,6 +4068,12 @@
 </script>
 <script>
 if ('serviceWorker' in navigator) {
+  /* a new version is ready: show it at once if the person is still on the welcome screen, otherwise at the next start */
+  var hadOld = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (hadOld && !document.getElementById('welcome').hidden) location.reload();
+    hadOld = true;
+  });
   window.addEventListener('load', function () {
     navigator.serviceWorker.register('sw.js').catch(function () {});
   });
