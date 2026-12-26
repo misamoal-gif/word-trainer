@@ -680,6 +680,7 @@
         <p class="vtip" id="setShareNote" hidden></p>
         <div class="reflist" id="setRefs"></div>
       </div>
+      <div class="setbtn" id="promoRow" style="box-sizing:border-box;cursor:default" hidden><span>🎁 Promo code</span><small id="promoV"></small></div>
     </div>
     <p class="label">Style</p>
     <div class="skins" id="setSkins"></div>
@@ -2508,6 +2509,7 @@
     $('setSfx').setAttribute('aria-pressed', S.sfx ? 'true' : 'false'); $('setSfxV').textContent = S.sfx ? 'On' : 'Off';
     $('setStats').setAttribute('aria-pressed', S.flags.stats === 1 ? 'true' : 'false'); $('setStatsV').textContent = S.flags.stats === 1 ? 'On' : 'Off';
     $('setGoalV').textContent = S.goal;
+    promoShow();
     closeErase();
     fillVoices();
   }
@@ -3771,6 +3773,8 @@
       });
     });
     var pa = objs(m.prem), pb = objs(b.prem); if ((+pb.until || 0) > (+pa.until || 0)) m.prem = pb;
+    if (pa.ref && !objs(m.prem).ref) m.prem = Object.assign({}, m.prem, { ref: 1 }); /* the reward for invites is given once */
+    if (pb.ref && !objs(m.prem).ref) m.prem = Object.assign({}, m.prem, { ref: 1 });
     m.maxCombo = Math.max(+m.maxCombo || 0, +b.maxCombo || 0);
     ['native', 'target', 'skin', 'nick'].forEach(function (k) { if (!m[k] && b[k]) m[k] = b[k]; });
     if (b.frz) { /* earned = left + used, so a freeze used on one device is not given back by the other */
@@ -3945,10 +3949,22 @@
 
   /* ---------- feedback: saved to Firestore 'feedback' (create-only), read in the Firebase console ---------- */
   function fbData(m) { return { m: m.slice(0, 1500), t: Date.now(), nat: S.native || '', tgt: S.target || '', ui: (navigator.userAgent || '').slice(0, 200), u: fbUser ? fbUser.uid : '', e: fbUser ? (fbUser.email || '') : '' }; }
+  /* Promo code: sent as feedback, it is not sent anywhere but opens unlimited cards for a week, counted from today. No account needed.
+     Anybody can read it here, so it protects nothing. Not in the iPhone app: the App Store forbids own unlock codes (guideline 3.1.1). */
+  var PROMO = 'wordtrainer', PROMO_DAYS = 7;
+  function promoDate() { return new Date(S.prem.until).toLocaleDateString(S.native || undefined); }
+  function promoShow() { var on = premOn() && !!S.prem.promo; $('promoRow').hidden = !on; if (on) $('promoV').textContent = '⭐ Unlimited until ' + promoDate(); }
+  function promoTry(t) {
+    if (t.toLowerCase().replace(/[\s.!"'«»“”-]+/g, '') !== PROMO || (window.WTNATIVE && IOS)) return false;
+    S.prem = Object.assign({}, S.prem, { until: Math.max(Date.now() + PROMO_DAYS * DAY, (S.prem && +S.prem.until) || 0), promo: 1 }); save();
+    $('fbText').value = ''; fbMsg('🎉 The code works! Unlimited until ' + promoDate()); promoShow();
+    return true;
+  }
   function fbMsg(t) { var n = $('fbMsg'); n.textContent = t || ''; n.hidden = !t; }
   $('setFb').addEventListener('click', function () { var b = $('fbBox'); b.hidden = !b.hidden; fbMsg(''); if (!b.hidden) { fbLoad().catch(function () {}); $('fbText').focus(); } });
   $('fbSend').addEventListener('click', function () {
     var m = $('fbText').value.trim(); if (m.length < 3) { $('fbText').focus(); return; }
+    if (promoTry(m)) return;
     var btn = $('fbSend'); btn.disabled = true; fbMsg('Sending…');
     var data = fbData(m);
     fbLoad().then(function (f) { return f.feedback(data); }).then(function () {
