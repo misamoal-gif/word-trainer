@@ -387,8 +387,10 @@
   .bctl { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
   .bctl button { font: 600 0.8125rem/1 var(--body); border: 0; border-radius: 8px; padding: 8px 10px; min-height: 34px; background: var(--accent-soft); color: var(--fg); cursor: pointer; }
   .bub.u .bctl button { background: rgba(255,255,255,0.15); color: #fff; }
-  .wpop { margin: 6px 0 0; font-size: 0.9375rem; background: #FFD23F; color: #1B1033; border-radius: 10px; padding: 8px 10px; }
-  .wpop b { font-weight: 800; }
+  .wpop { position: absolute; z-index: 60; margin: 0; max-width: min(320px, calc(100vw - 16px)); width: max-content; box-sizing: border-box; font: 600 1rem/1.35 var(--display); background: #1B1033; color: #fff; border-radius: 12px; padding: 8px 12px; box-shadow: 0 6px 18px rgba(27,16,51,0.35); }
+  .wpop::after { content: ''; position: absolute; left: var(--ax, 50%); top: 100%; margin-left: -7px; border: 7px solid transparent; border-top-color: #1B1033; }
+  .wpop.under::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: #1B1033; }
+  .wpop b { font-weight: 800; color: #FFD23F; }
   .chip.mic.on { background: #E8344E; color: #fff; }
   .micres { margin: 0; font-weight: 600; padding: 10px 12px; border-radius: 12px; }
   .micres.good { background: var(--good-bg); color: var(--good); }
@@ -1448,9 +1450,12 @@
   /* iPhone: without this, speech is silent while the ring/silent switch is on silent */
   function audioMode(t) { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) {} }
   var spkOk = false, spkTm = 0, IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  function speak(text, tag, rate) {
+  /* fail: what to play instead when this device has no working voice (a recording) */
+  function speak(text, tag, rate, fail) {
     stopRec();
-    if (!canSpeak) { note('This browser has no speech support. Try Chrome or Safari.'); return; }
+    var n = playN, started = false;
+    function noVoice(msg) { if (n !== playN) return; clearTimeout(spkTm); if (fail) fail(); note(msg); }
+    if (!canSpeak) { noVoice('This browser has no speech support. Try Chrome or Safari.'); return; }
     audioMode('playback');
     try {
       var u = new SpeechSynthesisUtterance(text);
@@ -1460,23 +1465,34 @@
       var v = voiceFor(tag);
       if (v) { u.voice = v; note(''); }
       else if (voices.length) { note('No ' + byCode(S.target).name + ' voice on this phone. Settings ⚙️ shows how to add one for free.'); }
-      u.onstart = function () { spkOk = true; clearTimeout(spkTm); };
-      u.onerror = function (e) { if (e && e.error !== 'interrupted' && e.error !== 'canceled') note('Could not play audio on this device.'); };
+      u.onstart = function () { spkOk = started = true; clearTimeout(spkTm); };
+      u.onerror = function (e) { if (e && e.error !== 'interrupted' && e.error !== 'canceled') noVoice(e.error === 'not-allowed' ? 'Could not play audio on this device.' : 'No ' + byCode(S.target).name + ' voice on this phone. Settings ⚙️ shows how to add one for free.'); };
       clearTimeout(spkTm);
       spkTm = setTimeout(function () {
+        if (n !== playN) return;
         try { if (synth.paused) synth.resume(); } catch (e) {}
+        if (!started && !synth.speaking && fail) fail();
         if (!spkOk) note(IOS ? '🔇 No sound? Turn up the volume and switch off silent mode (the switch on the side of the iPhone).' : '🔇 No sound? Turn up the media volume. Settings ⚙️ shows how to add a voice.');
       }, 2500);
       /* cancel() right before speak() drops the new word on iPhone and some Android phones */
-      if (synth.speaking || synth.pending) {
-        synth.cancel();
-        setTimeout(function () { try { synth.speak(u); } catch (e) {} }, 60);
+      if (synth.speaking || synth.pending || Date.now() - cancelAt < 60) {
+        cancelVoice();
+        setTimeout(function () { if (n !== playN) return; try { synth.speak(u); } catch (e) {} }, 60);
       } else {
         try { if (synth.paused) synth.resume(); } catch (e) {}
         synth.speak(u);
       }
-    } catch (e) { note('Could not play audio on this device.'); }
+    } catch (e) { noVoice('Could not play audio on this device.'); }
   }
+  var cancelAt = 0;
+  function cancelVoice() { try { if (synth && (synth.speaking || synth.pending)) { synth.cancel(); cancelAt = Date.now(); } } catch (e) {} }
+  /* silence: also for a voice that was only about to start */
+  function hush() { stopRec(); clearTimeout(spkTm); cancelVoice(); }
+  /* one sound at a time: the voice waits for the short "right / wrong" sound, and is dropped if something else has started or the card has changed */
+  function voiceLater(fn) { hush(); var n = playN; setTimeout(function () { if (n === playN) fn(); }, S.sfx ? 300 : 0); }
+  /* what this card has already played: the answer is said once, not again when the answer screen opens */
+  var dinged = false, voiced = false;
+  function answerSound(ok, fn) { beep(ok); dinged = true; if (fn) { voiced = true; voiceLater(fn); } }
 
   /* ---------- daily activity (streak + report) ---------- */
   function dayKey(d) { d = d || new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -1694,6 +1710,7 @@
   }
   var EX = {};
   function loadEx(code) {
+    loadForms(code);
     if (EX[code]) return;
     EX[code] = {};
     fetch('ex/' + code + '.json').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
@@ -1823,13 +1840,13 @@
     }
   }
   function shake(el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
-  function fx(ok) {
+  function fx(ok, quiet) {
     combo = ok ? combo + 1 : 0;
     if (combo > S.maxCombo) S.maxCombo = combo;
     var cb = $('combo');
     if (combo >= 2) { cb.textContent = '🔥 ' + combo + ' in a row'; cb.hidden = false; cb.style.animation = 'none'; void cb.offsetWidth; cb.style.animation = ''; }
     else cb.hidden = true;
-    beep(ok);
+    if (!quiet) beep(ok);
     if (ok && (combo === 3 || combo === 5 || combo % 10 === 0)) confetti();
     if (!ok) shake($('card'));
   }
@@ -1851,7 +1868,7 @@
         var all = box.querySelectorAll('.opt');
         for (var j = 0; j < all.length; j++) { all[j].disabled = true; if (all[j].getAttribute('data-right')) all[j].classList.add('right'); }
         if (!it[1]) b.classList.add('wrong');
-        if (curMode !== 'mc_tn' && it[1]) say(0.9, '');
+        answerSound(it[1], curMode !== 'mc_tn' && it[1] && function () { say(0.9, ''); });
         finishSoon(it[1] ? 'ok' : 'no', it[1] ? 500 : 1000);
       });
       box.appendChild(b);
@@ -1942,6 +1959,7 @@
 
   function show() {
     finishNow();
+    hush(); closePop(); dinged = voiced = false;
     $('match').hidden = true;
     ['prompt', 'word'].forEach(function (id) { $(id).hidden = false; });
     if ((S.play === 'see_cards' || S.play === 'mix') && sinceMatch >= 8 && matchPool().length >= 5) { showMatch(); return; }
@@ -2010,7 +2028,7 @@
     var mics = document.querySelectorAll('#listenTop [data-mic]');
     for (var q = 0; q < mics.length; q++) mics[q].hidden = !MIC || ear || curMode === 'mc_nt';
     setTags();
-    if (ear && interacted) setTimeout(function () { say(0.85, ''); }, 250);
+    if (ear && interacted) voiceLater(function () { say(0.85, ''); });
     else if (S.auto && tn && interacted) say(0.9, '');
     if (!mc) { try { inp.focus({ preventScroll: true }); } catch (e) {} }
   }
@@ -2030,9 +2048,11 @@
     } else {
       var c = clozeOf(cur);
       wd.textContent = ''; wd.setAttribute('lang', S.target); wd.setAttribute('dir', lg.rtl ? 'rtl' : 'ltr'); wd.classList.add('cloze');
-      wd.appendChild(document.createTextNode(c.pre));
+      /* a piece glued to the gap (l', 's, a bracket) is not a word of its own */
+      var glue = S.target === 'zh' ? ['', ''] : [/\S*$/.exec(c.pre)[0], /^\S*/.exec(c.post)[0]];
+      wordSpans(wd, c.pre.slice(0, c.pre.length - glue[0].length), ''); wd.appendChild(document.createTextNode(glue[0]));
       var gap = document.createElement('span'); gap.className = 'gap'; gap.textContent = '\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0'; wd.appendChild(gap);
-      wd.appendChild(document.createTextNode(c.post));
+      wd.appendChild(document.createTextNode(glue[1])); wordSpans(wd, c.post.slice(glue[1].length), '');
       right = c.ans;
       var cap = right.charAt(0) !== right.charAt(0).toLowerCase(), seen = {}; seen[right.toLowerCase()] = 1;
       var pool = words().filter(function (w) { return w.id !== cur.id && w.lv === cur.lv; });
@@ -2056,13 +2076,14 @@
         var all = box.querySelectorAll('.opt');
         for (var j = 0; j < all.length; j++) { all[j].disabled = true; if (all[j].getAttribute('data-right')) all[j].classList.add('right'); }
         if (!ok) b.classList.add('wrong');
-        if (ok && curMode === 'cloze') { gapFill(right); speak(wd.textContent, lg.tts, 0.9); } else if (ok) say(0.9, '');
+        if (ok && curMode === 'cloze') gapFill(right);
+        answerSound(ok, ok && function () { if (curMode === 'cloze') speak(wd.textContent, lg.tts, 0.9, function () { say(0.9, ''); }); else say(0.9, ''); });
         finishSoon(ok ? 'ok' : 'no', ok ? 700 : 1100);
       });
       box.appendChild(b);
     });
   }
-  function gapFill(t) { var g = document.querySelector('#word .gap'); if (g) { g.textContent = t; g.classList.add('filled'); } }
+  function gapFill(t) { var g = document.querySelector('#word .gap'); if (g) { g.textContent = t; if (!g.classList.contains('filled')) { g.classList.add('filled'); tapWord(g, t, ''); } } }
 
   /* text for the voice: some words are read wrongly on their own (a lone "I" or "y" is read as a letter name),
      notes in brackets are not read, and "…" is a pause */
@@ -2094,7 +2115,7 @@
   function playWord(dir, t, tag, rate) {
     if (!wAudioOk || !window.Audio) { speak(t, tag, rate); return; }
     stopRec();
-    try { if (synth) synth.cancel(); } catch (e) {}
+    cancelVoice();
     audioMode('playback');
     try {
       if (!wAudio) wAudio = new Audio();
@@ -2135,7 +2156,8 @@
     }
     stamp(pr.st[id], s);
     var learnedNow = pr.st[id].s === 'done' && !(s && s.s === 'done');
-    fx(result !== 'no'); sinceMatch++;
+    closePop();
+    fx(result !== 'no', dinged); sinceMatch++;
     track(function (d) { d.c++; if (result !== 'no') d.ok++; if (learnedNow) d.l++; });
     save();
     renderStats();
@@ -2167,14 +2189,13 @@
     var ex = exFor(cur);
     if (ex) {
       var et = $('exT'); et.textContent = ''; et.setAttribute('lang', S.target); et.setAttribute('dir', byCode(S.target).rtl ? 'rtl' : 'ltr');
-      wordSpans(et, ex[0], $('ex'), '');
+      wordSpans(et, ex[0], '');
       $('exR').textContent = ex[1]; $('exR').hidden = !ex[1];
-      var old = $('ex').querySelector('.wpop'); if (old) old.remove();
       $('exSay').hidden = !canSpeak;
       $('ex').hidden = false;
     } else $('ex').hidden = true;
     goalCheck(); checkAch();
-    if (curDir === 'nt' && canSpeak && (S.auto || curMode !== 'type')) say(0.9, '');
+    if (curDir === 'nt' && canSpeak && (S.auto || curMode !== 'type') && !voiced) voiceLater(function () { say(0.9, ''); });
   }
 
   $('form').addEventListener('submit', function (e) {
@@ -2205,8 +2226,8 @@
       track(function (d) { d.tk++; });
       save();
       if (r.s >= 0.85) { micResult('good', pc + '% · You said: “' + r.t + '”', '✅ You pronounce it right!'); fx(true); toast('✅ You pronounce it right!'); }
-      else if (r.s >= 0.6) { micResult('near', pc + '% · You said: “' + r.t + '”. Listen and try again.', '👍 Almost right'); fx(false); setTimeout(function () { say(0.7, ''); }, 700); }
-      else { micResult('bad', pc + '% · I heard: “' + r.t + '”. Listen and try again.', '❌ Not quite right'); fx(false); setTimeout(function () { say(0.7, ''); }, 700); }
+      else if (r.s >= 0.6) { micResult('near', pc + '% · You said: “' + r.t + '”. Listen and try again.', '👍 Almost right'); fx(false); setTimeout(function () { if (cur === card) say(0.7, ''); }, 700); }
+      else { micResult('bad', pc + '% · I heard: “' + r.t + '”. Listen and try again.', '❌ Not quite right'); fx(false); setTimeout(function () { if (cur === card) say(0.7, ''); }, 700); }
     });
   });
   $('word').addEventListener('click', function () { if (cur && $('word').classList.contains('ear')) say(0.85, ''); });
@@ -2450,7 +2471,7 @@
     sel.hidden = !list.length && voices.length > 0; $('voiceTest').hidden = sel.hidden;
   }
   function screen(id) {
-    finishNow();
+    finishNow(); closePop();
     ['welcome', 'skinPick', 'goalPick', 'limit', 'settings', 'natPick', 'pick', 'menu', 'report', 'ltest', 'talk', 'study', 'words', 'addw', 'ftext', 'league'].forEach(function (k) { $(k).hidden = k !== id; });
     if (id !== 'settings') lastScreen = id;
     document.querySelector('.top').hidden = id === 'welcome';
@@ -2911,7 +2932,7 @@
   $('ltSkipAll').addEventListener('click', function () { if (!S.placed[S.target] || S.placed[S.target] === 'offered') S.placed[S.target] = 'skipped'; save(); LT = null; showMenu(); });
   $('backTest').addEventListener('click', showMenu);
   $('btnTest').addEventListener('click', showTest);
-  $('exSay').addEventListener('click', function () { if (cur) { var e = exFor(cur); if (e) speak(e[0], byCode(S.target).tts, 0.85); } });
+  $('exSay').addEventListener('click', function () { if (cur) { var e = exFor(cur); if (e) speak(e[0], byCode(S.target).tts, 0.85, function () { say(0.9, ''); }); } });
   $('wipeBtn').addEventListener('click', function () { $('wipeBox').hidden = false; $('wipeBtn').hidden = true; try { $('wipeBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} });
   $('wipeNo').addEventListener('click', function () { $('wipeBox').hidden = true; $('wipeBtn').hidden = false; });
   $('wipeYes').addEventListener('click', function () {
@@ -3033,6 +3054,26 @@
   }
   var TK = null;
   var dict = { key: '', map: {}, maxLen: 1 };
+  /* Arabic sentences are written without vowel marks, the words of the course with them */
+  function dictNorm(s) { return norm(S.target === 'ar' ? String(s).replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا') : s); }
+  /* forms/<code>.json, for words in sentences that the course has in another form or not at all:
+     f: form -> word of the course; g: form -> English meaning; c: that meaning in Russian and Ukrainian (or in every language), the others come from natives/ */
+  var FORMS = {};
+  function loadForms(code) {
+    if (FORMS[code]) return;
+    FORMS[code] = {};
+    fetch('forms/' + code + '.json').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { FORMS[code] = j; }).catch(function () { delete FORMS[code]; });
+  }
+  function own(o, k) { return o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined; }
+  function lookupForm(k) {
+    var F = FORMS[S.target] || {}, key = own(F.g, k), w = own(F.f, k), n = S.native;
+    if (key !== undefined) {
+      var c = own(F.c, key) || [], t = Array.isArray(c) ? (n === 'ru' ? c[0] : n === 'uk' ? c[1] : n === 'en' ? key : own(NG[n], key)) : c[n];
+      if (t) return { w: '', g: splitGl(t).slice(0, 3).join(', ') };
+    }
+    var hit = w !== undefined && dict.map[dictNorm(w)];
+    return hit ? { w: hit.w, g: hit.g, rec: hit.rec, base: true } : null;
+  }
   function buildDict() {
     var key = S.target + '>' + S.native + '#' + WV;
     if (dict.key === key) return;
@@ -3040,21 +3081,22 @@
     words().forEach(function (w) {
       var g = w.gl.slice(0, 3).join(', ');
       [w.w, w.alt, stripArt(norm(w.w))].filter(Boolean).forEach(function (f) {
-        var k = norm(f); if (k && !map[k]) { map[k] = { w: w.w, g: g }; if (k.length > mx) mx = k.length; }
+        var k = dictNorm(f); if (k && !map[k]) { map[k] = { w: w.w, g: g, rec: w.mine ? null : w }; if (k.length > mx) mx = k.length; }
       });
     });
     dict = { key: key, map: map, maxLen: Math.min(mx, 6) };
   }
   function lookup(tok) {
-    var k = norm(tok); if (!k) return null;
+    var k = dictNorm(tok); if (!k) return null;
     if (dict.map[k]) return dict.map[k];
+    var fm = lookupForm(k); if (fm) return fm;
     var a = stripArt(k); if (dict.map[a]) return dict.map[a];
     if (S.target === 'ar') {
       var b = k.replace(/^(و|ف|ب|ل|ك)/, ''); if (dict.map[b]) return dict.map[b];
       var c = b.replace(/^ال/, ''); if (dict.map[c]) return dict.map[c];
       if (dict.map['ال' + c]) return dict.map['ال' + c];
     }
-    var lw = k.replace(/[’']s$/, ''); if (dict.map[lw]) return dict.map[lw];
+    var lw = k.replace(/ s$/, ''); if (dict.map[lw]) return dict.map[lw];
     return null;
   }
   function tokens(text) {
@@ -3070,25 +3112,41 @@
     }
     return text.split(/(\s+)/);
   }
-  function wordSpans(el, text, bub, trText) {
+  /* the translation shows right above the tapped word */
+  function closePop() {
+    var old = document.querySelector('.wpop'); if (old) old.remove();
+    var on = document.querySelectorAll('.tw.on'); for (var i = 0; i < on.length; i++) on[i].classList.remove('on');
+  }
+  document.addEventListener('click', closePop);
+  window.addEventListener('resize', closePop);
+  function tapWord(sp, text, trText) {
+    sp.classList.add('tw'); sp.setAttribute('role', 'button'); sp.tabIndex = 0;
+    function pop() {
+      closePop(); buildDict(); sp.classList.add('on');
+      var hit = lookup(text), p = document.createElement('p'); p.className = 'wpop'; p.setAttribute('role', 'status');
+      var b = document.createElement('b'); b.textContent = text; b.setAttribute('lang', S.target); p.appendChild(b);
+      if (hit && hit.base) { var h = document.createElement('span'); h.textContent = ' (' + hit.w + ')'; h.setAttribute('lang', S.target); p.appendChild(h); }
+      p.appendChild(document.createTextNode(hit ? ' = ' + hit.g : (trText ? ' · not in the dictionary. Whole phrase: ' + trText : ' · not in the dictionary')));
+      document.body.appendChild(p);
+      var r = sp.getClientRects()[0] || sp.getBoundingClientRect(), w = p.offsetWidth, vw = document.documentElement.clientWidth, mid = r.left + r.width / 2;
+      var left = Math.max(8, Math.min(mid - w / 2, vw - w - 8)), top = r.top - p.offsetHeight - 9;
+      if (top < 4) { top = r.bottom + 9; p.classList.add('under'); }
+      p.style.left = (left + window.pageXOffset) + 'px'; p.style.top = (top + window.pageYOffset) + 'px';
+      p.style.setProperty('--ax', Math.max(16, Math.min(mid - left, w - 16)) + 'px');
+      /* the recording when there is one for exactly this form; otherwise the phone's voice, and without it the recording of the basic form */
+      var tts = byCode(S.target).tts, rec = hit && hit.rec ? function () { playWord(S.target, sayText(hit.rec), tts, 0.9); } : null;
+      if (rec && dictNorm(hit.rec.w) === dictNorm(text)) rec(); else speak(text, tts, 0.8, rec);
+    }
+    sp.addEventListener('click', function (e) { e.stopPropagation(); pop(); });
+    sp.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); pop(); } });
+  }
+  function wordSpans(el, text, trText) {
     buildDict();
     tokens(text).forEach(function (tok) {
       if (!/[\p{L}\p{N}]/u.test(tok)) { el.appendChild(document.createTextNode(tok)); return; }
-      var m = tok.match(/^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/u);
+      var m = tok.match(/^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}\p{M}]*)$/u);
       if (m[1]) el.appendChild(document.createTextNode(m[1]));
-      var sp = document.createElement('span'); sp.className = 'tw'; sp.textContent = m[2]; sp.setAttribute('role', 'button'); sp.tabIndex = 0;
-      function pop() {
-        var old = bub.querySelector('.wpop'); if (old) old.remove();
-        var prevOn = bub.querySelectorAll('.tw.on'); for (var i = 0; i < prevOn.length; i++) prevOn[i].classList.remove('on');
-        sp.classList.add('on');
-        var hit = lookup(m[2]), p = document.createElement('p'); p.className = 'wpop';
-        var b = document.createElement('b'); b.textContent = m[2]; p.appendChild(b);
-        p.appendChild(document.createTextNode(hit ? ' = ' + hit.g : (trText ? ' · not in the dictionary. Whole phrase: ' + trText : ' · not in the dictionary')));
-        bub.appendChild(p);
-        speak(m[2], byCode(S.target).tts, 0.8);
-      }
-      sp.addEventListener('click', function (e) { e.stopPropagation(); pop(); });
-      sp.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pop(); } });
+      var sp = document.createElement('span'); sp.textContent = m[2]; tapWord(sp, m[2], trText);
       el.appendChild(sp);
       if (m[3]) el.appendChild(document.createTextNode(m[3]));
     });
@@ -3099,7 +3157,7 @@
     var tg = dl(S.target, TK.sc[0] + '.' + lineId), tr = dl(S.native, TK.sc[0] + '.' + lineId)[0];
     var bub = document.createElement('div'); bub.className = 'bub ' + who;
     var tx = document.createElement('p'); tx.className = 'btxt'; tx.setAttribute('lang', S.target); tx.setAttribute('dir', lg.rtl ? 'rtl' : 'ltr');
-    wordSpans(tx, tg[0], bub, tr);
+    wordSpans(tx, tg[0], tr);
     var ro = null;
     if (tg[1]) { ro = document.createElement('p'); ro.className = 'bro'; ro.textContent = tg[1]; }
     var trp = document.createElement('p'); trp.className = 'btr'; trp.textContent = tr; trp.setAttribute('lang', S.native);
