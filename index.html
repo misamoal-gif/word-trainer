@@ -2077,7 +2077,7 @@
         for (var j = 0; j < all.length; j++) { all[j].disabled = true; if (all[j].getAttribute('data-right')) all[j].classList.add('right'); }
         if (!ok) b.classList.add('wrong');
         if (ok && curMode === 'cloze') gapFill(right);
-        answerSound(ok, ok && function () { if (curMode === 'cloze') speak(wd.textContent, lg.tts, 0.9, function () { say(0.9, ''); }); else say(0.9, ''); });
+        answerSound(ok, ok && function () { if (curMode === 'cloze') saySentence(exFor(cur)[0], 0.9, function () { say(0.9, ''); }); else say(0.9, ''); });
         finishSoon(ok ? 'ok' : 'no', ok ? 700 : 1100);
       });
       box.appendChild(b);
@@ -2112,8 +2112,8 @@
     for (var i = 0; i < b.length; i++) { h ^= b.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
     return ('0000000' + h.toString(16)).slice(-8);
   }
-  function playWord(dir, t, tag, rate) {
-    if (!wAudioOk || !window.Audio) { speak(t, tag, rate); return; }
+  function playWord(dir, t, tag, rate, fail) {
+    if (!wAudioOk || !window.Audio) { speak(t, tag, rate, fail); return; }
     stopRec();
     cancelVoice();
     audioMode('playback');
@@ -2121,7 +2121,7 @@
       if (!wAudio) wAudio = new Audio();
       var a = wAudio, n = playN;
       /* a recording stopped by the next one also ends with an error: that is no reason for the phone's voice */
-      function fall() { if (n === playN) speak(t, tag, rate); }
+      function fall() { if (n === playN) speak(t, tag, rate, fail); }
       a.onerror = fall;
       a.src = 'audio/' + dir + '/' + audioKey(t) + '.mp3';
       var r = rate && rate < 0.8 ? 0.75 : 1;
@@ -2130,7 +2130,14 @@
       var p = a.play();
       if (p && p.catch) p.catch(fall);
       note('');
-    } catch (e) { speak(t, tag, rate); }
+    } catch (e) { speak(t, tag, rate, fail); }
+  }
+  /* languages whose example sentences and conversations are recorded: audio/<lang>-ex/<fnv1a(sentence)>.mp3 */
+  var REC_EX = { en: 1 };
+  /* a whole sentence: its recording, otherwise the phone's voice, otherwise fail */
+  function saySentence(t, rate, fail) {
+    var tag = byCode(S.target).tts;
+    if (REC_EX[S.target]) playWord(S.target + '-ex', t, tag, rate, fail); else speak(t, tag, rate, fail);
   }
 
   /* A tapped card shows its colour for a moment before the answer screen. If the person moves on during that moment, the answer
@@ -2191,7 +2198,7 @@
       var et = $('exT'); et.textContent = ''; et.setAttribute('lang', S.target); et.setAttribute('dir', byCode(S.target).rtl ? 'rtl' : 'ltr');
       wordSpans(et, ex[0], '');
       $('exR').textContent = ex[1]; $('exR').hidden = !ex[1];
-      $('exSay').hidden = !canSpeak;
+      $('exSay').hidden = !canSpeak && !REC_EX[S.target];
       $('ex').hidden = false;
     } else $('ex').hidden = true;
     goalCheck(); checkAch();
@@ -2478,7 +2485,7 @@
     $('btnLang').hidden = id !== 'study';
     $('btnSet').hidden = id === 'welcome' || id === 'skinPick' || id === 'settings';
     if (id !== 'study') stopRec();
-    if (id !== 'study' && id !== 'talk' && synth) { try { synth.cancel(); } catch (e) {} }
+    if (id !== 'study' && id !== 'talk') hush();
     if (id !== 'study' && id !== 'talk' && recog) { try { recog.__off = true; recog.abort(); } catch (e) {} }
     if (id !== 'study' && id !== 'talk' && dictCb) { $('dictBox').hidden = true; dictCb = null; }
     try { window.scrollTo(0, 0); } catch (e) {}
@@ -2932,7 +2939,7 @@
   $('ltSkipAll').addEventListener('click', function () { if (!S.placed[S.target] || S.placed[S.target] === 'offered') S.placed[S.target] = 'skipped'; save(); LT = null; showMenu(); });
   $('backTest').addEventListener('click', showMenu);
   $('btnTest').addEventListener('click', showTest);
-  $('exSay').addEventListener('click', function () { if (cur) { var e = exFor(cur); if (e) speak(e[0], byCode(S.target).tts, 0.85, function () { say(0.9, ''); }); } });
+  $('exSay').addEventListener('click', function () { if (cur) { var e = exFor(cur); if (e) saySentence(e[0], 0.85, function () { say(0.9, ''); }); } });
   $('wipeBtn').addEventListener('click', function () { $('wipeBox').hidden = false; $('wipeBtn').hidden = true; try { $('wipeBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} });
   $('wipeNo').addEventListener('click', function () { $('wipeBox').hidden = true; $('wipeBtn').hidden = false; });
   $('wipeYes').addEventListener('click', function () {
@@ -3168,13 +3175,13 @@
     trp.hidden = mode !== 'beg';
     bub.appendChild(trp);
     var ctl = document.createElement('div'); ctl.className = 'bctl';
-    ctlBtn(ctl, '🔊', function () { speak(tg[0], lg.tts, 0.9); }).setAttribute('aria-label', 'Listen');
-    ctlBtn(ctl, '🐢', function () { speak(tg[0], lg.tts, 0.55); }).setAttribute('aria-label', 'Listen slowly');
+    ctlBtn(ctl, '🔊', function () { saySentence(tg[0], 0.9); }).setAttribute('aria-label', 'Listen');
+    ctlBtn(ctl, '🐢', function () { saySentence(tg[0], 0.55); }).setAttribute('aria-label', 'Listen slowly');
     if (hideText) { var sb = ctlBtn(ctl, 'Show text', function () { tx.hidden = false; if (ro) ro.hidden = false; if (hid) hid.remove(); sb.remove(); }); }
     if (mode !== 'beg') { var tb = ctlBtn(ctl, 'Translate', function () { trp.hidden = false; tb.remove(); }); }
     bub.appendChild(ctl);
     $('chat').appendChild(bub);
-    if (who === 'a') speak(tg[0], lg.tts, mode === 'beg' ? 0.8 : 0.95);
+    if (who === 'a') saySentence(tg[0], mode === 'beg' ? 0.8 : 0.95);
     return bub;
   }
   function setMode(m) {
@@ -3231,7 +3238,7 @@
     $('tFbAns').setAttribute('dir', byCode(S.target).rtl ? 'rtl' : 'ltr');
     $('tFbYou').textContent = said ? 'You said: “' + said + '”' : '';
     $('tForm').hidden = true; $('tHintBox').hidden = false; $('tHintBtn').hidden = true;
-    speak(c.tg[0], byCode(S.target).tts, 0.9);
+    saySentence(c.tg[0], 0.9);
     try { $('tNext').focus({ preventScroll: true }); } catch (e) {}
   }
   function talkEnd() {
@@ -3244,7 +3251,7 @@
   $('tForm').addEventListener('submit', function (e) { e.preventDefault(); talkCheck($('tAns').value); });
   $('tSkip').addEventListener('click', function () { if (!TK || !TK.cur) return; TK.n++; showTalkFb('no', 'Here is how to say it:', ''); });
   $('tHintBtn').addEventListener('click', function () { $('tHintBox').hidden = false; $('tHintBtn').hidden = true; });
-  $('tHear').addEventListener('click', function () { if (TK && TK.cur) speak(TK.cur.tg[0], byCode(S.target).tts, 0.85); });
+  $('tHear').addEventListener('click', function () { if (TK && TK.cur) saySentence(TK.cur.tg[0], 0.85); });
   $('tMic').addEventListener('click', function () {
     if (!TK || !TK.cur) return;
     var line = TK.cur;
