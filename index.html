@@ -538,8 +538,12 @@
   .lgtabs button.on { background: var(--surface); color: var(--fg); }
   .lgdots { text-align: center; color: var(--onbg-muted); font-weight: 800; }
   #word.cloze { font-size: clamp(1.25rem, 5.5vw, 1.75rem); line-height: 1.35; font-weight: 700; }
-  #word .gap { display: inline-block; min-width: 3.5em; padding: 0 6px; margin: 0 2px; border-bottom: 3px dashed currentColor; color: var(--muted); }
-  #word .gap.filled { color: #12823A; border-bottom-style: solid; }
+  /* the word to put in: big, first on the card, in the same yellow as the gap it belongs to */
+  .gapw { margin: 0; justify-self: start; align-self: start; max-width: 100%; padding: 8px 16px; border-radius: 14px; background: #FFD23F; color: #1B1033; font: 800 clamp(1.5rem, 7vw, 2.125rem)/1.2 var(--display); overflow-wrap: anywhere; }
+  .prompt:has(~ .gapw:not([hidden])) { font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.02em; color: var(--fg); }
+  .gapw.long { font-size: 1.25rem; }
+  #word .gap { display: inline-block; min-width: 3.5em; padding: 0 6px; margin: 0 2px; border-radius: 8px 8px 0 0; background: #FFD23F; border-bottom: 3px dashed #1B1033; color: #1B1033; text-align: center; }
+  #word .gap.filled { color: #12823A; background: none; border-bottom: 3px solid currentColor; }
   .replink { display: block; margin: 2px auto 8px; background: none; border: 0; color: var(--fg); opacity: 0.7; font: 600 0.85rem/1.2 var(--body); text-decoration: underline; padding: 6px 10px; cursor: pointer; }
   .repbox { margin-bottom: 10px; }
   .reprow { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1007,6 +1011,7 @@
       </div>
       <p class="prompt" id="prompt"></p>
       <div class="pic" id="pic" aria-hidden="true" hidden></div>
+      <p class="gapw" id="gapW" dir="auto" hidden></p>
       <p class="word" id="word"></p>
       <p class="sub" id="sub" hidden></p>
       <div class="tags" id="tags"></div>
@@ -1885,7 +1890,7 @@
     sinceMatch = 0;
     if (pick.length < 4) { show(); return; }
     cur = null;
-    ['prompt', 'pic', 'word', 'sub', 'tags', 'listenTop', 'ask', 'after', 'micRes'].forEach(function (id) { $(id).hidden = true; });
+    ['prompt', 'pic', 'gapW', 'word', 'sub', 'tags', 'listenTop', 'ask', 'after', 'micRes'].forEach(function (id) { $(id).hidden = true; });
     $('match').hidden = false; $('mDone').hidden = true; $('mMsg').textContent = 'Tap a word, then its translation.';
     var L = $('mL'), R = $('mR'), sel = null, left = pick.length, miss = 0;
     L.textContent = ''; R.textContent = '';
@@ -1960,7 +1965,7 @@
   function show() {
     finishNow();
     hush(); closePop(); dinged = voiced = false;
-    $('match').hidden = true;
+    $('match').hidden = true; $('gapW').hidden = true;
     ['prompt', 'word'].forEach(function (id) { $(id).hidden = false; });
     if ((S.play === 'see_cards' || S.play === 'mix') && sinceMatch >= 8 && matchPool().length >= 5) { showMatch(); return; }
     if (!premOn() && todayCards() >= FREE_LIMIT) { showLimit(); return; }
@@ -2065,7 +2070,9 @@
       }
       labels.push(right);
     }
-    sub.textContent = cur.gl.join(' / '); sub.hidden = false; sub.setAttribute('dir', 'auto');
+    var gl = cur.gl.join(' / '), gw = $('gapW'), isGap = curMode === 'cloze';
+    gw.textContent = isGap ? gl : ''; gw.classList.toggle('long', gl.length > 22); gw.hidden = !isGap;
+    sub.textContent = isGap ? '' : gl; sub.hidden = isGap; sub.setAttribute('dir', 'auto');
     setTags();
     var box = $('opts'); box.textContent = '';
     shuffle(labels).forEach(function (l) {
