@@ -96,7 +96,7 @@ const tests = {
     const A = await dev(state(words('a', 9), { mine: own('k1') }), clean(T)); await A.open(); const n = async () => (await cloud.now('U1')).n;
     const s = await A.st(), y = await A.p.evaluate(() => JSON.parse(localStorage.getItem('wt-sync'))); s.mine.nl = []; y.mt = Date.now() + 1; await A.p.goto(A.p.url() + 'README.md'); await A.p.evaluate(([k, s, y]) => { localStorage.setItem(k, s); localStorage.setItem('wt-sync', y); }, [KEY, JSON.stringify(s), JSON.stringify(y)]);
     await A.open(); eq([JSON.parse((await cloud.now('U1')).s).mine.nl, await n()], [[], 2], 'own word deleted in the account'); eq(JSON.parse((await cloud.old('U1')).s).mine.nl.length, 1, 'own word in the old copy');
-    await A.click('#btnResetYes'); await A.pushed(); eq([await on(A), await n()], [[], 3], 'language reset'); await A.click('#wipeYes'); await wait(FB ? 3000 : 2000); eq([JSON.parse((await cloud.now('U1')).s).prog, await n()], [{}, 4], 'full reset'); await A.open(); eq(await on(A), [], 'phone');
+    await A.click('#btnReset'); await A.click('#btnResetYes'); await A.pushed(); eq([await on(A), await n()], [[], 3], 'language reset'); await A.click('#wipeYes'); await wait(FB ? 3000 : 2000); eq([JSON.parse((await cloud.now('U1')).s).prog, await n()], [{}, 4], 'full reset'); await A.open(); eq(await on(A), [], 'phone');
   }),
   'BACKUP: the account could not be deleted after its data: the progress goes back to the cloud': async ({ cloud, dev, cw }) => {
     if (FB) return 'skipped'; await cloud.set('U1', doc(FULL())); const A = await dev(FULL(), clean(T)); await A.open(); await A.p.evaluate(() => { window.WTFB.delUser = async () => { throw { code: 'x' }; }; }); await A.click('#delYes'); await wait(1500);
