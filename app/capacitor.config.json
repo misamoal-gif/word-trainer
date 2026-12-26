@@ -1,0 +1,13 @@
+{
+  "appId": "com.misamoal.wordtrainer",
+  "appName": "Word Trainer",
+  "webDir": "www",
+  "backgroundColor": "#FF5A2C",
+  "loggingBehavior": "debug",
+  "android": { "zoomEnabled": false },
+  "ios": { "contentInset": "never", "scheme": "App" },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "native", "initialViewportFitValueHint": "cover", "style": "DARK" },
+    "LocalNotifications": { "smallIcon": "ic_stat_word", "iconColor": "#FF5A2C" }
+  }
+}
