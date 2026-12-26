@@ -82,7 +82,7 @@ await build({
 if (process.env.WT_SELFTEST) {
   const samples = readdirSync(join(site, 'audio')).map((l) => [l, readdirSync(join(site, 'audio', l))[0].replace('.mp3', '')]);
   await build({ entryPoints: { selftest: join(app, 'src/selftest.js') }, outdir: www, bundle: true, format: 'iife', logLevel: 'warning',
-    define: { SAMPLES: JSON.stringify(samples), LANGS: JSON.stringify(readdirSync(join(www, 'data')).map((f) => f.replace('.json', ''))) } });
+    define: { PACKS_URL: JSON.stringify(packsUrl), SAMPLES: JSON.stringify(samples), LANGS: JSON.stringify(readdirSync(join(www, 'data')).map((f) => f.replace('.json', ''))) } });
   writeFileSync(join(www, 'index.html'), html.replace('<script src="native.js"></script>', '<script src="native.js"></script><script src="selftest.js"></script>'));
 }
 console.log('www ready' + (process.env.WT_SELFTEST ? ' (WITH SELFTEST)' : '') + (testProject ? ' (TEST Firebase project)' : '') + (process.env.WT_PACKS_URL ? ' (LANGUAGES FROM ' + packsUrl + ')' : ''));

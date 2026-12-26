@@ -4,11 +4,13 @@ const STATE = 'woordtrainer-v2', wait = (ms) => new Promise((r) => setTimeout(r,
 const errors = []; addEventListener('error', (e) => errors.push(e.message)); addEventListener('unhandledrejection', (e) => errors.push(String((e.reason && e.reason.message) || e.reason)));
 const click = async (q) => { const b = el(q); if (!b) throw new Error('no ' + q); b.click(); await wait(600); };
 const here = (l) => ['inside', 'ok'].includes(window.WTPACK.state(l.slice(0, 2)));
+/* really asks: navigator.onLine is always true in Android's web view, because the app has no permission to see the network's state */
+const internet = () => Promise.race([fetch(PACKS_URL + 'index.json', { cache: 'no-store' }).then((r) => r.ok, () => false), wait(8000).then(() => false)]);
 const checks = {
   download: async () => { /* Dutch, from the internet at the first start; later starts have it without internet */
     for (let i = 0; i < 40 && window.WTPACK.wait(() => {}); i++) await wait(100);
     if (here('nl')) return 'already here';
-    if (!navigator.onLine) return 'no internet';
+    if (!(await internet())) return 'no internet';
     const t = Date.now(); window.WTPACK.pick('nl', 'Dutch', () => {});
     while (!here('nl')) { await wait(200); if (!el('#packErr').hidden) throw new Error(el('#packErr').textContent); }
     return 'done in ' + Math.round((Date.now() - t) / 1000) + ' s'; },
@@ -39,7 +41,7 @@ addEventListener('load', async () => {
   }
   const runs = +(localStorage.getItem('selftest') || 0) + 1; localStorage.setItem('selftest', runs);
   let last = ''; setInterval(() => { const s = el('main > section:not([hidden])'); if (s && s.id !== last) { last = s.id; console.log('SCREEN ' + last); } }, 200);
-  const out = { runs, platform: window.Capacitor.getPlatform(), origin: location.origin, online: navigator.onLine, engine: (/(Chrome|Version)\/[\d.]+/.exec(navigator.userAgent) || [''])[0] };
+  const out = { runs, platform: window.Capacitor.getPlatform(), origin: location.origin, online: await internet(), engine: (/(Chrome|Version)\/[\d.]+/.exec(navigator.userAgent) || [''])[0] };
   const failed = [];
   for (const [n, f] of Object.entries(checks)) { try { out[n] = await Promise.race([f(), wait(n === 'download' ? 150000 : 40000).then(() => { throw new Error('too slow'); })]); } catch (e) { out[n] = 'FAIL ' + ((e && e.message) || e); failed.push(n); } }
   console.log('SELFTEST ' + JSON.stringify({ ...out, errors, failed }));
