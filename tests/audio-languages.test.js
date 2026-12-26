@@ -1,0 +1,38 @@
+/* Every word of the 12 languages other than English must have a recording of a sensible length.
+   Run: node tests/audio-languages.test.js */
+const fs = require('fs'), path = require('path'), assert = require('assert');
+const ROOT = path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+
+/* the same functions the page uses */
+const code = html.match(/var SAYFIX = .*\n\s*var NOEAR = .*\n\s*function sayText[\s\S]*?\n  }\n/)[0] + html.match(/function audioKey[\s\S]*?\n  }\n/)[0];
+const S = { target: '' };
+const { sayText, audioKey, NOEAR } = new Function('S', 'exFor', code + 'return { sayText: sayText, audioKey: audioKey, NOEAR: NOEAR };')(S, () => null);
+
+/* length of an MP3 with a constant bit rate, from its first frame header */
+function seconds(file) {
+  const b = fs.readFileSync(file);
+  let i = 0;
+  if (b.toString('latin1', 0, 3) === 'ID3') i = 10 + ((b[6] << 21) | (b[7] << 14) | (b[8] << 7) | b[9]);
+  assert(b[i] === 0xff && (b[i + 1] & 0xe0) === 0xe0, 'not an MP3: ' + file);
+  const v1 = (b[i + 1] & 0x18) === 0x18;
+  const rates = v1 ? [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320] : [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+  return (b.length - i) * 8 / (rates[b[i + 2] >> 4] * 1000);
+}
+
+const bad = [];
+let n = 0;
+for (const lang of ['nl', 'de', 'fr', 'es', 'it', 'pt', 'pl', 'uk', 'hu', 'tr', 'zh', 'ar']) {
+  S.target = lang;
+  for (const r of JSON.parse(fs.readFileSync(path.join(ROOT, 'data', lang + '.json'), 'utf8'))) {
+    if (NOEAR[lang] && NOEAR[lang][r[0]]) continue;
+    const t = sayText({ w: r[0] }, r[0]), f = path.join(ROOT, 'audio', lang, audioKey(t) + '.mp3');
+    n++;
+    if (!fs.existsSync(f)) { bad.push(lang + ' ' + r[0] + ': no recording'); continue; }
+    /* a Chinese character is a whole syllable, about 0.35 s long */
+    const s = seconds(f), max = lang === 'zh' ? Math.max(1.7, 0.9 + 0.35 * t.length) : 1.8 + 0.09 * Math.max(0, t.length - 5);
+    if (s < 0.35 || s > max) bad.push(lang + ' ' + r[0] + ': ' + s.toFixed(2) + ' s');
+  }
+}
+assert.deepStrictEqual(bad, [], bad.length + ' bad recordings');
+console.log('ok: ' + n + ' recordings in 12 languages');
