@@ -1,0 +1,51 @@
+# Builds the Android app (folder app/) and really starts it on a virtual Android. The iPhone is checked by app-iphone.yml.
+# Nothing here is published and no signing key is needed: the release for Google Play is built and signed separately.
+name: App Android
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['app/**', 'packs/**', '!app/ios/**', '!app/scripts/check-iphone.sh', '.github/workflows/app.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle, cache-dependency-path: 'app/android/**/*.gradle' }
+      - name: Build the release version with the self-test inside, signed with a throwaway key
+        working-directory: app
+        run: |
+          npm ci
+          sed -i 's/"loggingBehavior": "debug"/"loggingBehavior": "production"/' capacitor.config.json
+          WT_SELFTEST=1 WT_PACKS_URL=https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/packs/ npm run www
+          npx cap sync android
+          cd android
+          keytool -genkeypair -keystore test.jks -storepass testtest -keypass testtest -alias upload -keyalg RSA -validity 30 -dname CN=test
+          printf 'storeFile=test.jks\nstorePassword=testtest\nkeyAlias=upload\nkeyPassword=testtest\n' > keystore.properties
+          chmod +x gradlew
+          # Maven Central sometimes answers "429 Too Many Requests" to GitHub's machines: wait and go on from what is downloaded
+          for n in 1 2 3 4; do ./gradlew assembleRelease --console=plain -q 2> gradle.err && break; tail -30 gradle.err; [ $n = 4 ] && exit 1; grep -q 429 gradle.err || exit 1; sleep $((n * 45)); done
+          ls -la app/build/outputs/apk/release
+      - name: Start it on a virtual Android, with internet and then without
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          command -v convert > /dev/null || { sudo apt-get update -q > /dev/null; sudo apt-get install -yq imagemagick > /dev/null; }
+          # the emulator sometimes crashes on machines without a graphics card: then try it with other settings
+          check() { bash app/scripts/check-android.sh app/android/app/build/outputs/apk/release/app-release.apk; }
+          code=0; GPU=swangle_indirect SOUND=no check || code=$?
+          if [ $code = 75 ]; then code=0; pkill -f crashpad || true; GPU=swiftshader_indirect SOUND=no check || code=$?; fi
+          if [ $code = 75 ]; then code=0; GPU=host SOUND=no RUNNER="xvfb-run -a" check || code=$?; fi
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-check, path: check/ }
