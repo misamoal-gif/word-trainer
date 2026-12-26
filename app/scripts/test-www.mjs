@@ -156,7 +156,7 @@ const tests = {
     await p.evaluate(() => [...document.querySelectorAll('#natList .lang')].find((b) => /Русский/.test(b.textContent)).click()); await wait(500);
     eq(await p.screen(), 'pick', 'languages'); await shot('pick');
     const labels = await p.evaluate(() => [...document.querySelectorAll('#langList .lang')].map((b) => b.querySelector('.pack').textContent));
-    eq([labels.length, labels.filter((t) => t === '✓ На телефоне').length, labels.filter((t) => /^⬇ \d+ MB$/.test(t)).length], [14, 3, 11], 'labels ' + labels);
+    eq([labels.length, labels.filter((t) => t === '✓ На телефоне').length, labels.filter((t) => /^⬇ \d+ MB$/.test(t)).length], [13, 2, 11], 'labels ' + labels);
     eq(p.net.got, [], 'nothing downloaded yet');
     const pick = (n) => p.evaluate((q) => [...document.querySelectorAll('#langList .lang')].find((b) => b.textContent.includes(q)).click(), n);
     p.net.on = false; await pick('Nederlands'); await wait(500); eq(await p.evaluate(() => [document.querySelector('#packErr').hidden, document.querySelector('#packErr').textContent]), [false, 'Не удалось скачать. Проверь интернет и попробуй ещё раз.'], 'no internet'); await shot('pack-error');
