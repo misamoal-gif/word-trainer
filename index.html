@@ -309,6 +309,20 @@
   .tile i { height: 6px; border-radius: 3px; background: #F2D9C2; }
   .tile.all i { background: rgba(27,16,51,0.15); }
   .tile i span { background: #12A15F; }
+  /* folded groups in the menu: a row with a name, one of them open at a time */
+  .folds { display: flex; flex-direction: column; gap: 10px; }
+  .fold { width: 100%; min-height: 0; flex-direction: row; align-items: center; gap: 10px; padding: 12px; }
+  .fold .fi { flex: none; width: 2rem; font-size: 1.5rem; line-height: 1; text-align: center; }
+  .fold .ft { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .fold b { font-size: 1.0625rem; overflow-wrap: anywhere; }
+  @media (max-width: 359px) { .fold b { font-size: 0.9375rem; } }
+  .fold small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fold small span:not(:last-child)::after { content: ', '; }
+  .fold .fa { flex: none; width: 10px; height: 10px; margin: -4px 4px 0 0; border: solid currentColor; border-width: 0 3px 3px 0; transform: rotate(45deg); transition: transform 0.15s; }
+  .fold[aria-expanded="true"] { box-shadow: 0 0 0 3px var(--yellow), 0 5px 0 rgba(27,16,51,0.22); }
+  .fold[aria-expanded="true"] .fa { transform: rotate(225deg); margin-top: 6px; }
+  .folds .grid { padding-bottom: 8px; }
+  #tpFind { width: 100%; box-sizing: border-box; }
   .pill { background: var(--accent); color: var(--yellow); }
   #btnLang { background: #1B1033; color: var(--yellow); font-weight: 800; box-shadow: 0 4px 0 rgba(27,16,51,0.3); }
   .lang:focus-visible, .tile:focus-visible, .back:focus-visible, #btnLang:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
@@ -794,11 +808,12 @@
     <p class="label">My words</p>
     <div class="grid" id="myList"></div>
     <p class="label">Conversations</p>
-    <div class="grid" id="talkList"><p class="sub2">Loading…</p></div>
+    <div class="folds" id="talkList"><p class="sub2">Loading…</p></div>
     <p class="label">Levels</p>
     <div class="grid" id="lvlList"></div>
     <p class="label">Topics</p>
-    <div class="grid" id="tpList"></div>
+    <input type="text" id="tpFind" placeholder="Find a topic" aria-label="Find a topic" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search">
+    <div class="folds" id="tpList"></div>
   </section>
 
   <section class="pick" id="words" hidden>
@@ -1152,6 +1167,21 @@
       .catch(function () { note('Could not load translations. Check your connection and try again.'); });
   }
   var TOPICS = [["phrasal", "Phrasal verbs", "Фразовые глаголы"], ["greetings", "Greetings & polite phrases", "Приветствия и вежливые фразы"], ["numbers", "Numbers", "Числа"], ["colors", "Colours", "Цвета"], ["time", "Time & clock", "Время"], ["calendar", "Days, months & seasons", "Дни, месяцы и сезоны"], ["family", "Family", "Семья"], ["relationships", "Love & relationships", "Любовь и отношения"], ["people", "People & age", "Люди и возраст"], ["appearance", "Appearance", "Внешность"], ["personality", "Character & behaviour", "Характер и поведение"], ["feelings", "Feelings & emotions", "Чувства и эмоции"], ["body", "Body", "Тело"], ["health", "Health & illness", "Здоровье и болезни"], ["medicine", "Doctor & medicine", "Врач и лекарства"], ["food", "Food", "Еда"], ["cooking", "Cooking", "Готовка"], ["drinks", "Drinks", "Напитки"], ["fruitveg", "Fruit & vegetables", "Фрукты и овощи"], ["kitchen", "Kitchen", "Кухня"], ["bathroom", "Bathroom & hygiene", "Ванная и гигиена"], ["home", "Home & furniture", "Дом и мебель"], ["household", "Household & chores", "Хозяйство и уборка"], ["tools", "Tools & materials", "Инструменты и материалы"], ["clothes", "Clothes & fashion", "Одежда и мода"], ["animals", "Animals", "Животные"], ["plants", "Plants & flowers", "Растения и цветы"], ["nature", "Nature & landscape", "Природа и ландшафт"], ["weather", "Weather", "Погода"], ["environment", "Environment & energy", "Экология и энергетика"], ["city", "City & places", "Город и места"], ["directions", "Directions & position", "Направления и расположение"], ["transport", "Transport", "Транспорт"], ["cars", "Cars & driving", "Машины и вождение"], ["travel", "Travel & holidays", "Путешествия и отдых"], ["shopping", "Shopping", "Покупки"], ["money", "Money & banking", "Деньги и банк"], ["jobs", "Jobs & professions", "Профессии"], ["office", "Office & work life", "Офис и работа"], ["business", "Business & economy", "Бизнес и экономика"], ["school", "School & education", "Школа и образование"], ["science", "Science & research", "Наука и исследования"], ["math", "Maths & measurement", "Математика и измерения"], ["space", "Space & astronomy", "Космос"], ["geography", "Countries & languages", "Страны и языки"], ["sport", "Sport & fitness", "Спорт и фитнес"], ["games", "Games & toys", "Игры и игрушки"], ["music", "Music", "Музыка"], ["filmtv", "Film, TV & theatre", "Кино, ТВ и театр"], ["books", "Books & literature", "Книги и литература"], ["art", "Art & design", "Искусство и дизайн"], ["tech", "Computers & internet", "Компьютеры и интернет"], ["phone", "Phone & messages", "Телефон и сообщения"], ["media", "News & media", "Новости и СМИ"], ["communication", "Talking & discussion", "Разговор и обсуждение"], ["opinions", "Opinions, advice & decisions", "Мнения, советы и решения"], ["thinking", "Mind & ideas", "Мышление и идеи"], ["law", "Law & crime", "Закон и преступность"], ["politics", "Politics & government", "Политика и власть"], ["war", "Army & war", "Армия и война"], ["religion", "Religion & celebrations", "Религия и праздники"], ["society", "Society & social issues", "Общество"], ["change", "Change & processes", "Изменения и процессы"], ["success", "Success & failure", "Успех и неудача"], ["danger", "Danger & safety", "Опасность и безопасность"], ["agriculture", "Farming", "Сельское хозяйство"], ["verbs", "Verbs", "Глаголы"], ["adjectives", "Adjectives", "Прилагательные"], ["adverbs", "Adverbs", "Наречия"], ["grammar", "Small words (pronouns, prepositions…)", "Служебные слова"], ["other", "Other", "Прочее"]];
+  /* the menu shows the topics in these groups; a topic that is in none of them goes to the last one */
+  var TGROUPS = [
+    ['👋', 'First steps', ['greetings', 'numbers', 'colors', 'time', 'calendar']],
+    ['👪', 'People & feelings', ['family', 'relationships', 'people', 'appearance', 'personality', 'feelings']],
+    ['🍎', 'Food & kitchen', ['food', 'fruitveg', 'drinks', 'cooking', 'kitchen']],
+    ['🏠', 'Home & clothes', ['home', 'household', 'bathroom', 'clothes', 'tools']],
+    ['🩺', 'Body & health', ['body', 'health', 'medicine']],
+    ['🚆', 'City & travel', ['city', 'directions', 'transport', 'cars', 'travel', 'geography', 'shopping']],
+    ['💼', 'Work, school & money', ['jobs', 'office', 'business', 'money', 'school', 'science', 'math']],
+    ['🌳', 'Nature & animals', ['animals', 'plants', 'nature', 'weather', 'environment', 'agriculture', 'space']],
+    ['⚽', 'Free time', ['sport', 'games', 'music', 'filmtv', 'books', 'art']],
+    ['💬', 'Communication & ideas', ['communication', 'opinions', 'thinking', 'phone', 'tech', 'media']],
+    ['🏛️', 'Society & life', ['society', 'law', 'politics', 'war', 'religion', 'danger', 'change', 'success']],
+    ['🧩', 'Parts of speech', ['verbs', 'phrasal', 'adjectives', 'adverbs', 'grammar', 'other']]
+  ];
   var LV = ['A0', 'A1', 'A2', 'B1', 'B2', 'C1'];
   var LVNAME = { A0: 'Survival', A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper-intermediate', C1: 'Advanced' };
   /* Spaced repetition. A missed word starts at 0% and climbs: 20%, 40%, 60% after a few cards, then 75%, 90%, 100% after days. */
@@ -1293,7 +1323,11 @@
   }
   function scope() {
     var l = words(), art = S.play === 'articles' && ARTS[S.target];
-    return l.filter(function (w) { return (S.lvl === ALL || w.lv === S.lvl) && inTp(w, S.tp) && (!art || artInfo(w)); });
+    l = l.filter(function (w) { return (S.lvl === ALL || w.lv === S.lvl) && inTp(w, S.tp); });
+    if (!art) return l;
+    /* a topic with hardly any nouns (adverbs, colours) keeps all its words; those without an article become cards */
+    var n = l.filter(artInfo);
+    return n.length < 5 ? l : n;
   }
   /* noun with article: {a: article, n: noun, o: article choices} */
   function artInfo(w) {
@@ -1806,17 +1840,22 @@
     if (m === 'sentences') loadEx(S.target);
   }
   function openModePick(after) {
+    openPicker(PLAYS.filter(function (k) {
+      if (!canSpeak && (k === 'hear_write' || k === 'hear_cards')) return false;
+      return k !== 'articles' || !!ARTS[S.target];
+    }).map(function (k) { return [k].concat(PLAYDEF[k]); }), S.play, function (k) { setPlay(k); after(); });
+  }
+  /* the window "How do you want to practise?": list = [[value, icon, name, explanation], ...] */
+  function openPicker(list, now, pick) {
     var L = $('mpList'); L.textContent = '';
-    PLAYS.forEach(function (k) {
-      if (!canSpeak && (k === 'hear_write' || k === 'hear_cards')) return;
-      if (k === 'articles' && !ARTS[S.target]) return;
-      var d = PLAYDEF[k], b = document.createElement('button');
-      b.type = 'button'; b.className = 'mpopt' + (S.play === k ? ' on' : '');
-      var i = document.createElement('span'); i.className = 'mpi'; i.textContent = d[0];
+    list.forEach(function (d) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'mpopt' + (now === d[0] ? ' on' : '');
+      var i = document.createElement('span'); i.className = 'mpi'; i.textContent = d[1];
       var t = document.createElement('span'), bb = document.createElement('b'), sm = document.createElement('small');
-      bb.textContent = d[1]; sm.textContent = d[2]; t.appendChild(bb); t.appendChild(sm);
+      bb.textContent = d[2]; sm.textContent = d[3]; t.appendChild(bb); t.appendChild(sm);
       b.appendChild(i); b.appendChild(t);
-      b.addEventListener('click', function () { $('modePick').hidden = true; setPlay(k); after(); });
+      b.addEventListener('click', function () { $('modePick').hidden = true; pick(d[0]); });
       L.appendChild(b);
     });
     $('modePick').hidden = false;
@@ -2495,8 +2534,11 @@
     $('vNone').hidden = !none; $('vNoneA').hidden = !none || ios; $('vNoneI').hidden = !none || !ios;
     sel.hidden = !list.length && voices.length > 0; $('voiceTest').hidden = sel.hidden;
   }
+  var menuY = 0; /* where the menu was left, to come back to the same place */
+  function backToMenu() { var y = menuY; showMenu(); Promise.resolve().then(function () { /* after the translation of the texts, which changes the heights */ if (!$('menu').hidden) window.scrollTo(0, y); }); }
   function screen(id) {
     finishNow(); closePop();
+    if (!$('menu').hidden) menuY = window.scrollY || 0;
     ['welcome', 'skinPick', 'goalPick', 'limit', 'settings', 'natPick', 'pick', 'menu', 'report', 'ltest', 'talk', 'study', 'words', 'addw', 'ftext', 'league'].forEach(function (k) { $(k).hidden = k !== id; });
     if (id !== 'settings') lastScreen = id;
     document.querySelector('.top').hidden = id === 'welcome';
@@ -2592,13 +2634,55 @@
       var d = stat(l);
       L.appendChild(tile(lv + ' · ' + LVNAME[lv], (pl === lv ? '⭐ Your level · ' : '') + l.length + ' words · ' + d + ' learned', d, l.length, pl === lv ? 'mine' : '', function () { go(lv, ALL); }));
     });
-    var T = $('tpList'); T.textContent = '';
-    TOPICS.forEach(function (t) {
+    topics = TOPICS.map(function (t) {
       var l = all.filter(function (w) { return w.tp.indexOf(t[0]) >= 0; });
-      if (l.length < 5) return;
-      var d = stat(l);
-      T.appendChild(tile(ru ? t[2] : t[1], l.length + ' words · ' + d + ' learned', d, l.length, '', function () { go(ALL, t[0]); }));
+      return { id: t[0], name: ru ? t[2] : t[1], en: t[1], l: l, d: stat(l), go: function () { go(ALL, t[0]); } };
+    }).filter(function (t) { return t.l.length >= 5; });
+    topics.stat = stat;
+    renderTopics();
+  }
+  var topics = [], openFold = '';
+  function topicTile(t) { return tile(t.name, t.l.length + ' words · ' + t.d + ' learned', t.d, t.l.length, '', t.go); }
+  function renderTopics() {
+    var T = $('tpList'), q = norm($('tpFind').value); T.textContent = '';
+    if (q) {
+      var hit = topics.filter(function (t) { return [tr(t.name), t.name, t.en].some(function (x) { return norm(x).indexOf(q) >= 0; }); });
+      var g = document.createElement('div'); g.className = 'grid';
+      hit.forEach(function (t) { g.appendChild(topicTile(t)); });
+      if (!hit.length) { g = document.createElement('p'); g.className = 'sub2'; g.textContent = 'No such topic'; }
+      T.appendChild(g); return;
+    }
+    var used = {}; TGROUPS.forEach(function (g) { g[2].forEach(function (id) { used[id] = 1; }); });
+    TGROUPS.forEach(function (g, gi) {
+      var ts = [], seen = {}, l = [];
+      g[2].forEach(function (id) { topics.forEach(function (t) { if (t.id === id) ts.push(t); }); });
+      if (gi === TGROUPS.length - 1) topics.forEach(function (t) { if (!used[t.id]) ts.push(t); });
+      if (!ts.length) return;
+      ts.forEach(function (t) { t.l.forEach(function (w) { if (!seen[w.id]) { seen[w.id] = 1; l.push(w); } }); });
+      fold(T, 'tp' + gi, g[0], g[1], ts.map(function (t) { return t.name; }), topics.stat(l), l.length, function (box) { ts.forEach(function (t) { box.appendChild(topicTile(t)); }); });
     });
+  }
+  $('tpFind').addEventListener('input', renderTopics);
+  /* a folded group: a row with the names inside it; a tap opens it and closes the one that was open */
+  function fold(box, key, icon, title, names, done, total, fill) {
+    var b = tile(title, '', done, total, 'fold', function () {
+      var y = b.getBoundingClientRect().top, was = openFold === key;
+      document.querySelectorAll('#menu .fold[aria-expanded="true"]').forEach(function (x) { x.setAttribute('aria-expanded', 'false'); x.nextSibling.hidden = true; });
+      openFold = was ? '' : key;
+      if (!was) open();
+      window.scrollBy(0, b.getBoundingClientRect().top - y); /* the tapped row stays under the finger */
+    });
+    var pc = b.querySelector('.pc'), nm = b.querySelector('b'), sm = b.querySelector('small'), i = document.createElement('span'), t = document.createElement('span'), a = document.createElement('span');
+    b.textContent = '';
+    i.className = 'fi'; i.textContent = icon; i.setAttribute('aria-hidden', 'true'); t.className = 'ft'; a.className = 'fa';
+    names.forEach(function (n) { var x = document.createElement('span'); x.textContent = n; sm.appendChild(x); });
+    t.appendChild(nm); t.appendChild(sm);
+    [i, t, pc, a].forEach(function (x) { b.appendChild(x); });
+    var g = document.createElement('div'); g.className = 'grid'; g.hidden = true;
+    function open() { if (!g.firstChild) fill(g); g.hidden = false; b.setAttribute('aria-expanded', 'true'); }
+    b.setAttribute('aria-expanded', 'false');
+    box.appendChild(b); box.appendChild(g);
+    if (openFold === key) open();
   }
   /* ---------- my words, word list, groups, marked words ---------- */
   function renderMy(all, stat, go) {
@@ -3070,10 +3154,14 @@
     loadDialogs(function () {
       var L = $('talkList'); L.textContent = '';
       if (!DLG.t[S.target] || !DLG.t[S.native]) return;
-      DLG.order.forEach(function (sc) {
-        var done = S.talk[S.target + ':' + sc[0]] ? 1 : 0;
-        var t = tile(dl(S.native, sc[0] + '.t')[0], MODES[sc[1]] + (done ? ' · done ✓' : ''), done, 1, '', function () { startTalk(sc); });
-        L.appendChild(t);
+      var isDone = function (sc) { return S.talk[S.target + ':' + sc[0]] ? 1 : 0; }, name = function (sc) { return dl(S.native, sc[0] + '.t')[0]; };
+      fold(L, 'talk', '🗨️', 'Real-life dialogues', DLG.order.map(function (sc) { return name(sc).replace(/^[^\p{L}]+/u, ''); }), DLG.order.filter(isDone).length, DLG.order.length, function (box) {
+        DLG.order.forEach(function (sc) {
+          var done = isDone(sc);
+          box.appendChild(tile(name(sc), MODES[sc[1]] + (done ? ' · done ✓' : ''), done, 1, '', function () {
+            openPicker(['beg', 'mid', 'adv'].map(function (m, i) { return [m, ['🌱', '🌿', '🌳'][i], MODES[m], MODE_NOTE[m]]; }), sc[1], function (m) { startTalk(sc, m); });
+          }));
+        });
       });
     });
   }
@@ -3289,10 +3377,10 @@
     startTalk(TK.sc, b.getAttribute('data-mode'));
   });
   $('talkAgain').addEventListener('click', function () { startTalk(TK.sc, TK.mode); });
-  $('talkBack').addEventListener('click', showMenu);
-  $('backTalk').addEventListener('click', showMenu);
+  $('talkBack').addEventListener('click', backToMenu);
+  $('backTalk').addEventListener('click', backToMenu);
 
-  $('btnLang').addEventListener('click', function () { note(''); showMenu(); });
+  $('btnLang').addEventListener('click', function () { note(''); backToMenu(); });
   $('btnSet').addEventListener('click', showSettings);
   $('skinGo').addEventListener('click', function () { if (!S.skin) { S.skin = 'sunset'; save(); } begin(); });
   $('backSet').addEventListener('click', function () {
