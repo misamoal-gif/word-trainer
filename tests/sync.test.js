@@ -94,7 +94,7 @@ const tests = {
   },
   'Reset of one language reaches the other phone and old words do not return': async ({ cloud, dev, cw }) => {
     const st = state(words('x', 9)); st.prog.de = { t: 3, st: words('d', 3) }; await cloud.set('U1', { s: JSON.stringify(st), t: T, v: 1 }); const A = await dev(st, synced), B = await dev(st, synced); await A.open(); await B.open();
-    await A.click('#btnResetYes'); await A.pushed(); eq(count(await cw()), 0, 'cloud'); await wait(1100); await B.answer(1); await B.pushed();
+    await A.click('#btnReset'); await A.click('#btnResetYes'); await A.pushed(); eq(count(await cw()), 0, 'cloud'); await wait(1100); await B.answer(1); await B.pushed();
     eq([count(await cw()), Object.keys(JSON.parse((await cloud.get('U1')).s).prog.de.st).length], [1, 3], 'Dutch, German');
   },
   'Reset before signing in does not erase the account': async ({ cloud, dev, cw }) => {
