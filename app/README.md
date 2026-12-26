@@ -1,7 +1,7 @@
 # Word Trainer for Android and iPhone
 
-The same app as on the site, with every word and translation inside. The recordings and pictures of English
-and Ukrainian are inside too; those of another language are downloaded once (15-20 MB), when the person picks it to learn.
+The same app as on the site, with every word and translation inside. The recordings and pictures of English,
+Russian and Ukrainian are inside too; those of another language are downloaded once (15-20 MB), when the person picks it to learn.
 Built with [Capacitor](https://capacitorjs.com) from the files in the repository root. Needs Node 24, Java 21 and the Android SDK.
 
     npm ci

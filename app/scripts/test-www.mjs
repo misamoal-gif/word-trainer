@@ -83,7 +83,7 @@ const tests = {
   'every language, translation, and sentence file is inside': async () => {
     const p = await open(READY);
     eq(await p.evaluate(async () => { const bad = [], get = (f) => fetch(f).then((r) => { if (!r.ok) bad.push(f); return r.json(); });
-      const d = {}; for (const c of ['en', 'nl', 'tr', 'es', 'uk', 'fr', 'de', 'pt', 'it', 'pl', 'zh', 'ar', 'hu']) { d[c] = await get('data/' + c + '.json'); await get('ex/' + c + '.json'); }
+      const d = {}; for (const c of ['en', 'nl', 'tr', 'es', 'uk', 'fr', 'de', 'pt', 'it', 'pl', 'zh', 'ar', 'hu', 'ru']) { d[c] = await get('data/' + c + '.json'); await get('ex/' + c + '.json'); }
       for (const c of ['ru', 'uk', 'nl', 'de', 'es', 'fr', 'pt', 'it', 'pl', 'tr', 'ar', 'zh', 'hu']) await get('i18n/' + c + '.json');
       await get('dialogs.json'); return bad; }), [], 'missing files'); return p;
   },
@@ -156,7 +156,7 @@ const tests = {
     await p.evaluate(() => [...document.querySelectorAll('#natList .lang')].find((b) => /Русский/.test(b.textContent)).click()); await wait(500);
     eq(await p.screen(), 'pick', 'languages'); await shot('pick');
     const labels = await p.evaluate(() => [...document.querySelectorAll('#langList .lang')].map((b) => b.querySelector('.pack').textContent));
-    eq([labels.length, labels.filter((t) => t === '✓ На телефоне').length, labels.filter((t) => /^⬇ \d+ MB$/.test(t)).length], [13, 2, 11], 'labels ' + labels);
+    eq([labels.length, labels.filter((t) => t === '✓ На телефоне').length, labels.filter((t) => /^⬇ \d+ MB$/.test(t)).length], [14, 3, 11], 'labels ' + labels);
     eq(p.net.got, [], 'nothing downloaded yet');
     const pick = (n) => p.evaluate((q) => [...document.querySelectorAll('#langList .lang')].find((b) => b.textContent.includes(q)).click(), n);
     p.net.on = false; await pick('Nederlands'); await wait(500); eq(await p.evaluate(() => [document.querySelector('#packErr').hidden, document.querySelector('#packErr').textContent]), [false, 'Не удалось скачать. Проверь интернет и попробуй ещё раз.'], 'no internet'); await shot('pack-error');

@@ -8,8 +8,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-export const INSIDE = ['en', 'uk']; /* Russian too, but it is only a native language: it has no recordings */
-export const INSIDE_AUDIO = ['en', 'en-us', 'uk'];
+export const INSIDE = ['en', 'ru', 'uk'];
+export const INSIDE_AUDIO = ['en', 'en-us', 'ru', 'uk'];
 const site = resolve(import.meta.dirname, '../..'), PART = 4e6;
 
 const picsOf = (l) => new Set(Object.values(JSON.parse(readFileSync(join(site, 'pics', l + '.json'), 'utf8'))));

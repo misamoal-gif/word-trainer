@@ -92,6 +92,25 @@ window.WTFB = {
     b.set(r, { c: c, d: d, t: serverTimestamp() });
     return b.commit();
   },
+  /* promo codes: promo/{CODE} = {days, max, used, end} is made by the owner in the Firebase console;
+     promoUse/{uid}/c/{CODE} = {t} says that this account has used it. Both change in one transaction or not at all.
+     Answer: {no: why} or {days, t}; t = when this account used the code before (0 = just now). */
+  promo: (code, uid) => {
+    const c = doc(db, 'promo', code), m = doc(db, 'promoUse', uid, 'c', code);
+    const run = (left) => runTransaction(db, (tx) => Promise.all([tx.get(c), tx.get(m)]).then(([a, b]) => {
+      const d = a.exists() ? a.data() : null, days = d ? +d.days : 0, used = d ? +d.used || 0 : 0;
+      if (!(days > 0)) return { no: 'none' };
+      if (b.exists()) return { days: days, t: b.data().t.toMillis() };
+      if (d.end && d.end.toMillis && d.end.toMillis() <= Date.now()) return { no: 'end' };
+      if (used >= (d.max === undefined ? 1 : +d.max)) return { no: 'full' };
+      tx.set(m, { t: serverTimestamp() }); tx.update(c, { used: used + 1 });
+      return { days: days, t: 0 };
+    })).catch((e) => {
+      if (!left || !e || e.code !== 'permission-denied') throw e; /* somebody else used the code at the same moment */
+      return new Promise((ok) => setTimeout(ok, 200 + Math.random() * 600)).then(() => run(left - 1));
+    });
+    return run(2);
+  },
   /* league: league/{week}/p/{uid} = {n: nickname, c: cards this week}; fr/{owner}/l/{friend} = friend opened owner's link */
   leaguePut: (week, uid, data) => setDoc(doc(db, 'league', week, 'p', uid), data),
   leagueGet: (week, uids) => Promise.all(uids.map((u) => getDoc(doc(db, 'league', week, 'p', u)).then((s) => (s.exists() ? Object.assign({ id: u }, s.data()) : null), () => null))),
@@ -107,6 +126,7 @@ window.WTFB = {
     periods.forEach((p) => jobs.push(deleteDoc(doc(db, 'league', p, 'p', uid))));
     if (refBy) jobs.push(deleteDoc(doc(db, 'refs', refBy, 'friends', uid)));
     jobs.push(getDocs(collection(db, 'refs', uid, 'friends')).then((q) => Promise.all(q.docs.map((x) => deleteDoc(x.ref)))));
+    jobs.push(getDocs(collection(db, 'promoUse', uid, 'c')).then((q) => Promise.all(q.docs.map((x) => deleteDoc(x.ref)))));
     jobs.push(getDocs(collection(db, 'fr', uid, 'l')).then((q) => Promise.all(q.docs.map((x) => deleteDoc(x.ref)))));
     return Promise.all(jobs.map((j) => j.catch(() => null)));
   }),
