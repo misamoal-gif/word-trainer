@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Word Trainer</title>
-<meta name="description" content="Vocabulary trainer for 13 languages, 3000+ words each (4800 in English, incl. the Oxford 3000 and phrasal verbs), by level and topic, levels A0 to C1, audio and spaced repetition.">
+<meta name="description" content="Vocabulary trainer for 14 languages, 3000+ words each (4800 in English, incl. the Oxford 3000 and phrasal verbs), by level and topic, levels A0 to C1, audio and spaced repetition.">
 <meta name="theme-color" content="#FF5A2C">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -593,7 +593,7 @@
       </div>
       <h2 class="wt">Your next <em>3000 words</em> start here.</h2>
       <div class="nums">
-        <div><b>13</b><span>languages</span></div>
+        <div><b>14</b><span>languages</span></div>
         <div><b>43k</b><span>words</span></div>
         <div><b>70</b><span>topics</span></div>
       </div>
@@ -699,6 +699,7 @@
         <p class="vtip" id="vNoneA" hidden>Android: Settings → Accessibility → Text-to-speech → Google → Install voice data → choose the language.</p>
         <p class="vtip" id="vNoneI" hidden>iPhone: Settings → Accessibility → Spoken Content → Voices → choose the language.</p>
       </div>
+      <div class="remrow"><p class="vtip">The words are recorded with AI voices.</p></div>
       <button type="button" class="setbtn" id="setSfx" aria-pressed="true"><span>Game sounds</span><small id="setSfxV">On</small></button>
       <button type="button" class="setbtn" id="setAuto" aria-pressed="false"><span>Read words aloud automatically</span><small id="setAutoV">Off</small></button>
       <button type="button" class="setbtn" id="setStats" aria-pressed="false"><span>📊 Anonymous statistics</span><small id="setStatsV">Off</small></button>
@@ -1087,7 +1088,7 @@
 (function () {
   /* Word data. Row: [word, level, english, russian, romanization, us-variant, ukrainian, topics] */
   var DATA = {};
-  var COUNTS = {"en": 4815, "nl": 3210, "tr": 3169, "es": 3169, "uk": 3257, "fr": 3117, "de": 3345, "pt": 3346, "it": 3241, "pl": 3237, "zh": 3171, "ar": 3111, "hu": 3204};
+  var COUNTS = {"en": 4815, "nl": 3210, "tr": 3169, "es": 3169, "uk": 3257, "fr": 3117, "de": 3345, "pt": 3346, "it": 3241, "pl": 3237, "zh": 3171, "ar": 3111, "hu": 3204, "ru": 3981};
 
   var LANGS = [
     { code: 'en', name: 'English', own: 'English', tts: 'en-GB', note: 'UK and US' },
@@ -1102,7 +1103,8 @@
     { code: 'pl', name: 'Polish', own: 'Polski', tts: 'pl-PL' },
     { code: 'zh', name: 'Chinese', own: '中文', tts: 'zh-CN', note: 'with pinyin' },
     { code: 'ar', name: 'Arabic', own: 'العربية', tts: 'ar-SA', rtl: true, note: 'with transliteration' },
-    { code: 'hu', name: 'Hungarian', own: 'Magyar', tts: 'hu-HU' }
+    { code: 'hu', name: 'Hungarian', own: 'Magyar', tts: 'hu-HU' },
+    { code: 'ru', name: 'Russian', own: 'Русский', tts: 'ru-RU' }
   ];
   var FLAG = { en: '🇬🇧', ru: '🇷🇺', uk: '🇺🇦', nl: '🇳🇱', de: '🇩🇪', es: '🇪🇸', fr: '🇫🇷', pt: '🇧🇷', it: '🇮🇹', pl: '🇵🇱', tr: '🇹🇷', ar: '🇸🇦', zh: '🇨🇳', hu: '🇭🇺' };
   var NATIVE_FILES = ["ar", "de", "es", "fr", "hu", "it", "nl", "pl", "pt", "tr", "zh"];
@@ -2065,7 +2067,7 @@
   /* text for the voice: some words are read wrongly on their own (a lone "I" or "y" is read as a letter name),
      notes in brackets are not read, and "…" is a pause */
   var SAYFIX = { en: { 'I': 'eye' }, es: { 'y': 'i' }, uk: { 'престижний': 'престижний.' } }; /* престижний: its file name would be the same as that of хтось */
-  var NOEAR = { pl: { z: 1, w: 1 }, uk: { 'з': 1, 'в': 1 }, ar: { 'و': 1 } };
+  var NOEAR = { pl: { z: 1, w: 1 }, uk: { 'з': 1, 'в': 1 }, ar: { 'و': 1 }, ru: { 'в': 1, 'с': 1 } };
   function sayText(w, text) {
     var t = String(text || w.w), f = SAYFIX[S.target];
     if (f && f[t] !== undefined) return f[t];
@@ -4039,8 +4041,8 @@
     else showNat();
   }
   var PICS = ["🐱", "🐶", "🍎", "🏠", "☀️", "🚗", "🐟", "🐦", "🌳", "🌸", "📖", "🍌", "🌙", "⭐", "🍞", "🐴", "⚽", "❤️", "🥛", "🚲"];
-  var PICW = {"en": ["cat", "dog", "apple", "house", "sun", "car", "fish", "bird", "tree", "flower", "book", "banana", "moon", "star", "bread", "horse", "ball", "heart", "milk", "bicycle"], "nl": ["de kat", "de hond", "de appel", "het huis", "de zon", "de auto", "de vis", "de vogel", "de boom", "de bloem", "het boek", "de banaan", "de maan", "de ster", "het brood", "het paard", "de bal", "het hart", "de melk", "de fiets"], "tr": ["kedi", "köpek", "elma", "ev", "güneş", "araba", "balık", "kuş", "ağaç", "çiçek", "kitap", "muz", "ay", "yıldız", "ekmek", "at", "top", "kalp", "süt", "bisiklet"], "es": ["el gato", "el perro", "la manzana", "la casa", "el sol", "el coche", "el pez", "el pájaro", "el árbol", "la flor", "el libro", "el plátano", "la luna", "la estrella", "el pan", "el caballo", "la pelota", "el corazón", "la leche", "la bicicleta"], "uk": ["кіт", "собака", "яблуко", "будинок", "сонце", "машина", "риба", "птах", "дерево", "квітка", "книга", "банан", "місяць", "зірка", "хліб", "кінь", "м'яч", "серце", "молоко", "велосипед"], "fr": ["le chat", "le chien", "la pomme", "la maison", "le soleil", "la voiture", "le poisson", "l'oiseau", "l'arbre", "la fleur", "le livre", "la banane", "la lune", "l'étoile", "le pain", "le cheval", "le ballon", "le cœur", "le lait", "le vélo"], "de": ["die Katze", "der Hund", "der Apfel", "das Haus", "die Sonne", "das Auto", "der Fisch", "der Vogel", "der Baum", "die Blume", "das Buch", "die Banane", "der Mond", "der Stern", "das Brot", "das Pferd", "der Ball", "das Herz", "die Milch", "das Fahrrad"], "pt": ["o gato", "o cão", "a maçã", "a casa", "o sol", "o carro", "o peixe", "o pássaro", "a árvore", "a flor", "o livro", "a banana", "a lua", "a estrela", "o pão", "o cavalo", "a bola", "o coração", "o leite", "a bicicleta"], "it": ["il gatto", "il cane", "la mela", "la casa", "il sole", "la macchina", "il pesce", "l'uccello", "l'albero", "il fiore", "il libro", "la banana", "la luna", "la stella", "il pane", "il cavallo", "la palla", "il cuore", "il latte", "la bicicletta"], "pl": ["kot", "pies", "jabłko", "dom", "słońce", "samochód", "ryba", "ptak", "drzewo", "kwiat", "książka", "banan", "księżyc", "gwiazda", "chleb", "koń", "piłka", "serce", "mleko", "rower"], "zh": ["猫 māo", "狗 gǒu", "苹果 píngguǒ", "房子 fángzi", "太阳 tàiyáng", "汽车 qìchē", "鱼 yú", "鸟 niǎo", "树 shù", "花 huā", "书 shū", "香蕉 xiāngjiāo", "月亮 yuèliang", "星星 xīngxing", "面包 miànbāo", "马 mǎ", "球 qiú", "心 xīn", "牛奶 niúnǎi", "自行车 zìxíngchē"], "ar": ["قطة", "كلب", "تفاحة", "بيت", "شمس", "سيارة", "سمكة", "طائر", "شجرة", "زهرة", "كتاب", "موزة", "قمر", "نجمة", "خبز", "حصان", "كرة", "قلب", "حليب", "دراجة"], "hu": ["macska", "kutya", "alma", "ház", "nap", "autó", "hal", "madár", "fa", "virág", "könyv", "banán", "hold", "csillag", "kenyér", "ló", "labda", "szív", "tej", "bicikli"]};
-  var PICL = ["en", "nl", "tr", "es", "uk", "fr", "de", "pt", "it", "pl", "zh", "ar", "hu"];
+  var PICW = {"en": ["cat", "dog", "apple", "house", "sun", "car", "fish", "bird", "tree", "flower", "book", "banana", "moon", "star", "bread", "horse", "ball", "heart", "milk", "bicycle"], "nl": ["de kat", "de hond", "de appel", "het huis", "de zon", "de auto", "de vis", "de vogel", "de boom", "de bloem", "het boek", "de banaan", "de maan", "de ster", "het brood", "het paard", "de bal", "het hart", "de melk", "de fiets"], "tr": ["kedi", "köpek", "elma", "ev", "güneş", "araba", "balık", "kuş", "ağaç", "çiçek", "kitap", "muz", "ay", "yıldız", "ekmek", "at", "top", "kalp", "süt", "bisiklet"], "es": ["el gato", "el perro", "la manzana", "la casa", "el sol", "el coche", "el pez", "el pájaro", "el árbol", "la flor", "el libro", "el plátano", "la luna", "la estrella", "el pan", "el caballo", "la pelota", "el corazón", "la leche", "la bicicleta"], "uk": ["кіт", "собака", "яблуко", "будинок", "сонце", "машина", "риба", "птах", "дерево", "квітка", "книга", "банан", "місяць", "зірка", "хліб", "кінь", "м'яч", "серце", "молоко", "велосипед"], "fr": ["le chat", "le chien", "la pomme", "la maison", "le soleil", "la voiture", "le poisson", "l'oiseau", "l'arbre", "la fleur", "le livre", "la banane", "la lune", "l'étoile", "le pain", "le cheval", "le ballon", "le cœur", "le lait", "le vélo"], "de": ["die Katze", "der Hund", "der Apfel", "das Haus", "die Sonne", "das Auto", "der Fisch", "der Vogel", "der Baum", "die Blume", "das Buch", "die Banane", "der Mond", "der Stern", "das Brot", "das Pferd", "der Ball", "das Herz", "die Milch", "das Fahrrad"], "pt": ["o gato", "o cão", "a maçã", "a casa", "o sol", "o carro", "o peixe", "o pássaro", "a árvore", "a flor", "o livro", "a banana", "a lua", "a estrela", "o pão", "o cavalo", "a bola", "o coração", "o leite", "a bicicleta"], "it": ["il gatto", "il cane", "la mela", "la casa", "il sole", "la macchina", "il pesce", "l'uccello", "l'albero", "il fiore", "il libro", "la banana", "la luna", "la stella", "il pane", "il cavallo", "la palla", "il cuore", "il latte", "la bicicletta"], "pl": ["kot", "pies", "jabłko", "dom", "słońce", "samochód", "ryba", "ptak", "drzewo", "kwiat", "książka", "banan", "księżyc", "gwiazda", "chleb", "koń", "piłka", "serce", "mleko", "rower"], "zh": ["猫 māo", "狗 gǒu", "苹果 píngguǒ", "房子 fángzi", "太阳 tàiyáng", "汽车 qìchē", "鱼 yú", "鸟 niǎo", "树 shù", "花 huā", "书 shū", "香蕉 xiāngjiāo", "月亮 yuèliang", "星星 xīngxing", "面包 miànbāo", "马 mǎ", "球 qiú", "心 xīn", "牛奶 niúnǎi", "自行车 zìxíngchē"], "ar": ["قطة", "كلب", "تفاحة", "بيت", "شمس", "سيارة", "سمكة", "طائر", "شجرة", "زهرة", "كتاب", "موزة", "قمر", "نجمة", "خبز", "حصان", "كرة", "قلب", "حليب", "دراجة"], "hu": ["macska", "kutya", "alma", "ház", "nap", "autó", "hal", "madár", "fa", "virág", "könyv", "banán", "hold", "csillag", "kenyér", "ló", "labda", "szív", "tej", "bicikli"], "ru": ["кошка", "собака", "яблоко", "дом", "солнце", "машина", "рыба", "птица", "дерево", "цветок", "книга", "банан", "луна", "звезда", "хлеб", "лошадь", "мяч", "сердце", "молоко", "велосипед"]};
+  var PICL = ["en", "nl", "tr", "es", "uk", "fr", "de", "pt", "it", "pl", "zh", "ar", "hu", "ru"];
   var flipI = 0, flipL = 0, flipT = null;
   function flipShow() {
     var code = PICL[flipL];
