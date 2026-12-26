@@ -638,7 +638,7 @@
       <p class="sub2 dark" id="limShareNote" hidden></p>
       <div class="reflist" id="limRefs"></div>
     </div>
-    <div class="limcard">
+    <div class="limcard" id="limPrem">
       <b>⭐ Premium: unlimited cards</b>
       <small>First 7 days free, then €3 a month or €30 a year. Cancel any time.</small>
       <button type="button" class="primary" id="limTrial">Try 7 days free</button>
@@ -1247,6 +1247,7 @@
         S.prem = (p.prem && typeof p.prem === 'object') ? p.prem : {};
         if (p.ref && typeof p.ref === 'object' && typeof p.ref.by === 'string') S.ref = p.ref;
         ['ach', 'placed', 'flags', 'mine', 'star', 'groups', 'edit', 'frz', 'friends'].forEach(function (k) { S[k] = (p[k] && typeof p[k] === 'object') ? p[k] : {}; });
+        if (S.prem.trial) S.flags.trial = 1; /* the trial was used; S.prem may be replaced later */
         S.maxCombo = +p.maxCombo || 0;
         if (+p.rs) S.rs = +p.rs;
         if (typeof p.nick === 'string') S.nick = p.nick.slice(0, 24);
@@ -2489,6 +2490,12 @@
     });
   }
   function premOn() { return !!(S.prem && S.prem.until && S.prem.until > Date.now()); }
+  /* the free 7 days can be used once: per account (S.flags is synced) and per device (kept after a reset or in another account) */
+  var TRIALK = 'wt-trial';
+  function trialUsed() {
+    var here = false; try { here = !!localStorage.getItem(TRIALK); } catch (e) {}
+    return !!(here || S.flags.trial || (S.prem && S.prem.trial));
+  }
   function limitHit() { return !premOn() && todayCards() >= FREE_LIMIT; }
   /* back = what to open again once the cards are unlimited; without it the word cards */
   var limBack = null;
@@ -2497,6 +2504,7 @@
     limBack = back || null;
     $('limTitle').textContent = 'That\'s ' + FREE_LIMIT + ' cards today!';
     $('limShareNote').hidden = true;
+    $('limPrem').hidden = trialUsed();
     refShow();
   }
   function showSkinPick() { screen('skinPick'); skinGrid($('skinList')); }
@@ -2867,7 +2875,12 @@
   });
   $('backAdd').addEventListener('click', showMenu);
   $('limMenu').addEventListener('click', showMenu);
-  $('limTrial').addEventListener('click', function () { S.prem = { until: Date.now() + 7 * DAY, trial: 1 }; save(); toast('⭐ Premium for 7 days: unlimited cards!'); (limBack || showStudy)(); });
+  $('limTrial').addEventListener('click', function () {
+    if (trialUsed()) { $('limPrem').hidden = true; return; } /* used on another device, synced while this screen was open */
+    S.prem = { until: Date.now() + 7 * DAY, trial: 1 }; S.flags.trial = 1; save();
+    try { localStorage.setItem(TRIALK, '1'); } catch (e) {}
+    toast('⭐ Premium for 7 days: unlimited cards!'); (limBack || showStudy)();
+  });
   $('limShare').addEventListener('click', function () { shareInvite($('limShareNote')); });
   $('setShare').addEventListener('click', function () { shareInvite($('setShareNote')); });
   $('setInvite').addEventListener('click', function () { var b = $('setRefBox'); b.hidden = !b.hidden; if (!b.hidden) refShow(); });
@@ -3043,9 +3056,10 @@
   $('wipeBtn').addEventListener('click', function () { openErase('wipeBtn', 'wipeBox', 'wipeAcc'); });
   $('wipeNo').addEventListener('click', closeErase);
   $('wipeYes').addEventListener('click', function () {
-    var rs = resetTime();
+    var rs = resetTime(), tried = trialUsed();
     try { localStorage.removeItem(KEY); } catch (e) {}
     S = { native: '', target: '', dir: 'tn', lvl: ALL, tp: ALL, auto: false, play: 'see_cards', voice: {}, sfx: true, goal: 50, ach: {}, placed: {}, maxCombo: 0, flags: {}, skin: '', days: {}, talk: {}, prog: {}, mine: {}, star: {}, groups: {}, edit: {} };
+    if (tried) { S.flags.trial = 1; try { localStorage.setItem(TRIALK, '1'); } catch (e) {} }
     if (owner()) { S.rs = rs; save(); } /* tells the other devices that this was a reset, not a loss */
     if (fbUser) {
       var done = false, go = function () { if (!done) { done = true; location.reload(); } };
@@ -3779,7 +3793,7 @@
         });
       });
     });
-    var pa = objs(m.prem), pb = objs(b.prem); if ((+pb.until || 0) > (+pa.until || 0)) m.prem = pb;
+    var pa = objs(m.prem), pb = objs(b.prem); if (pa.trial || pb.trial) m.flags.trial = 1; if ((+pb.until || 0) > (+pa.until || 0)) m.prem = pb;
     m.maxCombo = Math.max(+m.maxCombo || 0, +b.maxCombo || 0);
     ['native', 'target', 'skin', 'nick'].forEach(function (k) { if (!m[k] && b[k]) m[k] = b[k]; });
     if (b.frz) { /* earned = left + used, so a freeze used on one device is not given back by the other */
