@@ -273,6 +273,7 @@
   .fb .head { margin: 0; font-weight: 600; }
   .fb .ans { margin: 0; font-family: var(--display); font-weight: 700; font-size: 1.375rem; color: var(--fg); overflow-wrap: anywhere; }
   .fb .next { margin: 0; font-size: 0.875rem; color: var(--fg); opacity: 0.8; }
+  .fb .chip { align-self: flex-start; margin-top: 4px; }
   .after { display: flex; flex-direction: column; gap: 12px; }
 
   .foot { display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: 0.8125rem; }
@@ -1057,6 +1058,7 @@
           <p class="head" id="fbHead"></p>
           <p class="ans" id="fbAns"></p>
           <p class="next" id="fbNext"></p>
+          <button type="button" class="chip" id="btnAgain" hidden>🔁 Repeat this word</button>
         </div>
         <div class="ex" id="ex" hidden>
           <p class="exl">Example</p>
@@ -2177,6 +2179,26 @@
   function finishSoon(result, ms) { late = result; lateT = setTimeout(finishNow, ms); }
   function finishNow() { if (!late) return; var r = late; late = null; clearTimeout(lateT); finish(r); }
 
+  /* "Repeat this word": a word known the first time counts as learned and never comes back. The button on its answer screen
+     puts it into repetition from the start, like a missed word; a second tap takes that back. */
+  var knew = null;
+  function againBtn() {
+    $('btnAgain').hidden = !knew;
+    $('btnAgain').textContent = knew && knew.on ? '✖️ Don\'t repeat' : '🔁 Repeat this word';
+  }
+  $('btnAgain').addEventListener('click', function () {
+    /* the progress may have been reset or replaced by another device's while this screen was open */
+    if (!knew || !answered || !cur || cur.id !== knew.id) return;
+    var pr = P(), old = pr.st[knew.id];
+    knew.on = !knew.on;
+    pr.st[knew.id] = stamp(knew.on ? schedule(pr, 0) : { s: 'done' }, old);
+    track(function (d) { d.l = Math.max(0, (d.l || 0) + (knew.on ? -1 : 1)); });
+    save();
+    renderStats();
+    $('fbNext').textContent = knew.on ? whenText(pr.st[knew.id], pr) : knew.msg;
+    againBtn();
+  });
+
   function finish(result) {
     var pr = P(), id = cur.id, s = pr.st[id], msg;
     if (curMode === 'cloze') { var c0 = clozeOf(cur); if (c0) gapFill(c0.ans); }
@@ -2211,6 +2233,8 @@
     ans.textContent = correct;
     ans.setAttribute('dir', curDir === 'nt' && byCode(S.target).rtl ? 'rtl' : 'ltr');
     $('fbNext').textContent = msg;
+    knew = !s && result !== 'no' ? { id: id, msg: msg, on: false } : null;
+    againBtn();
     var showAudio = canSpeak || !!SR;
     $('listenAfter').hidden = !showAudio;
     $('micAskRow').hidden = true;
