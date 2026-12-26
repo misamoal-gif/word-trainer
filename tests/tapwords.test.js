@@ -63,8 +63,8 @@ process.on('unhandledRejection', (e) => { console.log(e.message); process.exit(1
     await p.waitForTimeout(3000); await p.click('#exSay'); await p.waitForTimeout(200); await log(p); await p.click('#btnNext'); await p.waitForTimeout(200); l = await log(p); ok(l.length === 1 && stops.test(l[0]), 'the next card starts in silence: ' + l.join(' | ')); await p.context().close();
   }
   {
-    const p = await open('ru', 'en', 'see_cards', true); await p.evaluate(() => document.getElementById('btnLang').click()); await p.waitForSelector('#talkList .tile', { state: 'attached' }); await p.waitForTimeout(500); await log(p);
-    await p.evaluate(() => document.querySelector('#talkList .tile').click()); await p.waitForSelector('#chat .bub'); await p.waitForTimeout(500);
+    const p = await open('ru', 'en', 'see_cards', true); await p.evaluate(() => document.getElementById('btnLang').click()); await p.waitForSelector('#talkList .fold', { state: 'attached' }); await p.waitForTimeout(500); await log(p);
+    await p.evaluate(() => { document.querySelector('#talkList .fold').click(); document.querySelector('#talkList .grid .tile').click(); document.querySelector('#mpList .on').click(); }); await p.waitForSelector('#chat .bub'); await p.waitForTimeout(500);
     let l = await log(p); ok(l.length === 1 && /^rec en-ex\//.test(l[0]), 'conversation without a voice on the device: the line is played: ' + l.join(' | '));
     await p.waitForTimeout(3000); await p.click('#chat .bctl button:nth-child(2)'); await p.waitForTimeout(200); l = await log(p);
     ok(l.length === 1 && /^rec en-ex\//.test(l[0]) && await p.evaluate(() => rate()) === 0.75, '   slowly: ' + l.join(' | '));
