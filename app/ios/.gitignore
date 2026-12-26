@@ -11,3 +11,6 @@ capacitor-cordova-ios-plugins
 # Generated Config files
 App/App/capacitor.config.json
 App/App/config.xml
+
+# Made by "cap sync ios"; in git it is a broken link, which stops GitHub Pages from publishing the site
+App/CapApp-SPM/symlinks
