@@ -1,4 +1,4 @@
-/* Every word of the 12 languages other than English must have a recording of a sensible length.
+/* Every word of the 13 languages other than English must have a recording of a sensible length.
    Run: node tests/audio-languages.test.js */
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const ROOT = path.join(__dirname, '..');
@@ -22,7 +22,7 @@ function seconds(file) {
 
 const bad = [];
 let n = 0;
-for (const lang of ['nl', 'de', 'fr', 'es', 'it', 'pt', 'pl', 'uk', 'hu', 'tr', 'zh', 'ar']) {
+for (const lang of ['nl', 'de', 'fr', 'es', 'it', 'pt', 'pl', 'uk', 'hu', 'tr', 'zh', 'ar', 'ru']) {
   S.target = lang;
   for (const r of JSON.parse(fs.readFileSync(path.join(ROOT, 'data', lang + '.json'), 'utf8'))) {
     if (NOEAR[lang] && NOEAR[lang][r[0]]) continue;
@@ -35,4 +35,4 @@ for (const lang of ['nl', 'de', 'fr', 'es', 'it', 'pt', 'pl', 'uk', 'hu', 'tr', 
   }
 }
 assert.deepStrictEqual(bad, [], bad.length + ' bad recordings');
-console.log('ok: ' + n + ' recordings in 12 languages');
+console.log('ok: ' + n + ' recordings in 13 languages');

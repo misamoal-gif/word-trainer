@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Word Trainer: 13 languages",
+  "name": "Word Trainer: 14 languages",
   "short_name": "Word Trainer",
-  "description": "Vocabulary trainer for 13 languages with levels A0 to C1, audio and spaced repetition.",
+  "description": "Vocabulary trainer for 14 languages with levels A0 to C1, audio and spaced repetition.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "/",
