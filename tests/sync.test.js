@@ -11,6 +11,13 @@ const synced = { uid: 'U1', mt: T, st: T };
 
 /* ---------- scenarios ---------- */
 const tests = {
+  'The free 7 days used on one phone are used on the other, also when a newer unlimited period replaces them': async ({ cloud, dev }) => {
+    const st = state(words('x', 5)), used = JSON.parse(JSON.stringify(st)); used.prem = { until: 1, trial: 1 };
+    await cloud.set('U1', { s: JSON.stringify(used), t: T, v: 1 });
+    const mine = JSON.parse(JSON.stringify(st)); mine.prem = { until: Date.now() + 9e8, ref: 1 };
+    const A = await dev(mine, { uid: 'U1', mt: T + 1000, st: T - 9e6 }); await A.open();
+    const s = await A.st(); eq([s.flags.trial, s.prem.ref], [1, 1], 'trial used, invite period kept');
+  },
   'AUDIT: A learns 4 words, B stays open with old data and answers 1 card': async ({ cloud, dev, cw }) => {
     const st = state(words('x', 5)); await cloud.set('U1', { s: JSON.stringify(st), t: T, v: 1 });
     const B = await dev(st, synced), A = await dev(st, synced); await B.open(); await A.open();

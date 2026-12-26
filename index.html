@@ -273,6 +273,7 @@
   .fb .head { margin: 0; font-weight: 600; }
   .fb .ans { margin: 0; font-family: var(--display); font-weight: 700; font-size: 1.375rem; color: var(--fg); overflow-wrap: anywhere; }
   .fb .next { margin: 0; font-size: 0.875rem; color: var(--fg); opacity: 0.8; }
+  .fb .chip { align-self: flex-start; margin-top: 4px; }
   .after { display: flex; flex-direction: column; gap: 12px; }
 
   .foot { display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: 0.8125rem; }
@@ -547,8 +548,12 @@
   .lgtabs button.on { background: var(--surface); color: var(--fg); }
   .lgdots { text-align: center; color: var(--onbg-muted); font-weight: 800; }
   #word.cloze { font-size: clamp(1.25rem, 5.5vw, 1.75rem); line-height: 1.35; font-weight: 700; }
-  #word .gap { display: inline-block; min-width: 3.5em; padding: 0 6px; margin: 0 2px; border-bottom: 3px dashed currentColor; color: var(--muted); }
-  #word .gap.filled { color: #12823A; border-bottom-style: solid; }
+  /* the word to put in: big, first on the card, in the same yellow as the gap it belongs to */
+  .gapw { margin: 0; justify-self: start; align-self: start; max-width: 100%; padding: 8px 16px; border-radius: 14px; background: #FFD23F; color: #1B1033; font: 800 clamp(1.5rem, 7vw, 2.125rem)/1.2 var(--display); overflow-wrap: anywhere; }
+  .prompt:has(~ .gapw:not([hidden])) { font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.02em; color: var(--fg); }
+  .gapw.long { font-size: 1.25rem; }
+  #word .gap { display: inline-block; min-width: 3.5em; padding: 0 6px; margin: 0 2px; border-radius: 8px 8px 0 0; background: #FFD23F; border-bottom: 3px dashed #1B1033; color: #1B1033; text-align: center; }
+  #word .gap.filled { color: #12823A; background: none; border-bottom: 3px solid currentColor; }
   .replink { display: block; margin: 2px auto 8px; background: none; border: 0; color: var(--fg); opacity: 0.7; font: 600 0.85rem/1.2 var(--body); text-decoration: underline; padding: 6px 10px; cursor: pointer; }
   .repbox { margin-bottom: 10px; }
   .reprow { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -638,7 +643,7 @@
       <p class="sub2 dark" id="limShareNote" hidden></p>
       <div class="reflist" id="limRefs"></div>
     </div>
-    <div class="limcard">
+    <div class="limcard" id="limPrem">
       <b>⭐ Premium: unlimited cards</b>
       <small>First 7 days free, then €3 a month or €30 a year. Cancel any time.</small>
       <button type="button" class="primary" id="limTrial">Try 7 days free</button>
@@ -680,6 +685,7 @@
         <p class="vtip" id="setShareNote" hidden></p>
         <div class="reflist" id="setRefs"></div>
       </div>
+      <div class="setbtn" id="promoRow" style="box-sizing:border-box;cursor:default" hidden><span>🎁 Promo code</span><small id="promoV"></small></div>
     </div>
     <p class="label">Style</p>
     <div class="skins" id="setSkins"></div>
@@ -1029,6 +1035,7 @@
       </div>
       <p class="prompt" id="prompt"></p>
       <div class="pic" id="pic" aria-hidden="true" hidden></div>
+      <p class="gapw" id="gapW" dir="auto" hidden></p>
       <p class="word" id="word"></p>
       <p class="sub" id="sub" hidden></p>
       <div class="tags" id="tags"></div>
@@ -1057,6 +1064,7 @@
           <p class="head" id="fbHead"></p>
           <p class="ans" id="fbAns"></p>
           <p class="next" id="fbNext"></p>
+          <button type="button" class="chip" id="btnAgain" hidden>🔁 Repeat this word</button>
         </div>
         <div class="ex" id="ex" hidden>
           <p class="exl">Example</p>
@@ -1247,6 +1255,7 @@
         S.prem = (p.prem && typeof p.prem === 'object') ? p.prem : {};
         if (p.ref && typeof p.ref === 'object' && typeof p.ref.by === 'string') S.ref = p.ref;
         ['ach', 'placed', 'flags', 'mine', 'star', 'groups', 'edit', 'frz', 'friends'].forEach(function (k) { S[k] = (p[k] && typeof p[k] === 'object') ? p[k] : {}; });
+        if (S.prem.trial) S.flags.trial = 1; /* the trial was used; S.prem may be replaced later */
         S.maxCombo = +p.maxCombo || 0;
         if (+p.rs) S.rs = +p.rs;
         if (typeof p.nick === 'string') S.nick = p.nick.slice(0, 24);
@@ -1923,7 +1932,7 @@
     sinceMatch = 0;
     if (pick.length < 4) { show(); return; }
     cur = null;
-    ['prompt', 'pic', 'word', 'sub', 'tags', 'listenTop', 'ask', 'after', 'micRes'].forEach(function (id) { $(id).hidden = true; });
+    ['prompt', 'pic', 'gapW', 'word', 'sub', 'tags', 'listenTop', 'ask', 'after', 'micRes'].forEach(function (id) { $(id).hidden = true; });
     $('match').hidden = false; $('mDone').hidden = true; $('mMsg').textContent = 'Tap a word, then its translation.';
     var L = $('mL'), R = $('mR'), sel = null, left = pick.length, miss = 0;
     L.textContent = ''; R.textContent = '';
@@ -1998,10 +2007,10 @@
   function show() {
     finishNow();
     hush(); closePop(); dinged = voiced = false;
-    $('match').hidden = true;
+    $('match').hidden = true; $('gapW').hidden = true;
     ['prompt', 'word'].forEach(function (id) { $(id).hidden = false; });
+    if (limitHit()) { showLimit(); return; }
     if ((S.play === 'see_cards' || S.play === 'mix') && sinceMatch >= 8 && matchPool().length >= 5) { showMatch(); return; }
-    if (!premOn() && todayCards() >= FREE_LIMIT) { showLimit(); return; }
     cur = pickNext();
     answered = false;
     $('after').hidden = true;
@@ -2103,7 +2112,9 @@
       }
       labels.push(right);
     }
-    sub.textContent = cur.gl.join(' / '); sub.hidden = false; sub.setAttribute('dir', 'auto');
+    var gl = cur.gl.join(' / '), gw = $('gapW'), isGap = curMode === 'cloze';
+    gw.textContent = isGap ? gl : ''; gw.classList.toggle('long', gl.length > 22); gw.hidden = !isGap;
+    sub.textContent = isGap ? '' : gl; sub.hidden = isGap; sub.setAttribute('dir', 'auto');
     setTags();
     var box = $('opts'); box.textContent = '';
     shuffle(labels).forEach(function (l) {
@@ -2115,7 +2126,7 @@
         for (var j = 0; j < all.length; j++) { all[j].disabled = true; if (all[j].getAttribute('data-right')) all[j].classList.add('right'); }
         if (!ok) b.classList.add('wrong');
         if (ok && curMode === 'cloze') gapFill(right);
-        answerSound(ok, ok && function () { if (curMode === 'cloze') speak(wd.textContent, lg.tts, 0.9, function () { say(0.9, ''); }); else say(0.9, ''); });
+        answerSound(ok, ok && function () { if (curMode === 'cloze') saySentence(exFor(cur)[0], 0.9, function () { say(0.9, ''); }); else say(0.9, ''); });
         finishSoon(ok ? 'ok' : 'no', ok ? 700 : 1100);
       });
       box.appendChild(b);
@@ -2150,8 +2161,8 @@
     for (var i = 0; i < b.length; i++) { h ^= b.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
     return ('0000000' + h.toString(16)).slice(-8);
   }
-  function playWord(dir, t, tag, rate) {
-    if (!wAudioOk || !window.Audio) { speak(t, tag, rate); return; }
+  function playWord(dir, t, tag, rate, fail) {
+    if (!wAudioOk || !window.Audio) { speak(t, tag, rate, fail); return; }
     stopRec();
     cancelVoice();
     audioMode('playback');
@@ -2159,7 +2170,7 @@
       if (!wAudio) wAudio = new Audio();
       var a = wAudio, n = playN;
       /* a recording stopped by the next one also ends with an error: that is no reason for the phone's voice */
-      function fall() { if (n === playN) speak(t, tag, rate); }
+      function fall() { if (n === playN) speak(t, tag, rate, fail); }
       a.onerror = fall;
       a.src = 'audio/' + dir + '/' + audioKey(t) + '.mp3';
       var r = rate && rate < 0.8 ? 0.75 : 1;
@@ -2168,7 +2179,14 @@
       var p = a.play();
       if (p && p.catch) p.catch(fall);
       note('');
-    } catch (e) { speak(t, tag, rate); }
+    } catch (e) { speak(t, tag, rate, fail); }
+  }
+  /* languages whose example sentences and conversations are recorded: audio/<lang>-ex/<fnv1a(sentence)>.mp3 */
+  var REC_EX = { en: 1 };
+  /* a whole sentence: its recording, otherwise the phone's voice, otherwise fail */
+  function saySentence(t, rate, fail) {
+    var tag = byCode(S.target).tts;
+    if (REC_EX[S.target]) playWord(S.target + '-ex', t, tag, rate, fail); else speak(t, tag, rate, fail);
   }
 
   /* A tapped card shows its colour for a moment before the answer screen. If the person moves on during that moment, the answer
@@ -2176,6 +2194,26 @@
   var late = null, lateT = 0;
   function finishSoon(result, ms) { late = result; lateT = setTimeout(finishNow, ms); }
   function finishNow() { if (!late) return; var r = late; late = null; clearTimeout(lateT); finish(r); }
+
+  /* "Repeat this word": a word known the first time counts as learned and never comes back. The button on its answer screen
+     puts it into repetition from the start, like a missed word; a second tap takes that back. */
+  var knew = null;
+  function againBtn() {
+    $('btnAgain').hidden = !knew;
+    $('btnAgain').textContent = knew && knew.on ? '✖️ Don\'t repeat' : '🔁 Repeat this word';
+  }
+  $('btnAgain').addEventListener('click', function () {
+    /* the progress may have been reset or replaced by another device's while this screen was open */
+    if (!knew || !answered || !cur || cur.id !== knew.id) return;
+    var pr = P(), old = pr.st[knew.id];
+    knew.on = !knew.on;
+    pr.st[knew.id] = stamp(knew.on ? schedule(pr, 0) : { s: 'done' }, old);
+    track(function (d) { d.l = Math.max(0, (d.l || 0) + (knew.on ? -1 : 1)); });
+    save();
+    renderStats();
+    $('fbNext').textContent = knew.on ? whenText(pr.st[knew.id], pr) : knew.msg;
+    againBtn();
+  });
 
   function finish(result) {
     var pr = P(), id = cur.id, s = pr.st[id], msg;
@@ -2211,6 +2249,8 @@
     ans.textContent = correct;
     ans.setAttribute('dir', curDir === 'nt' && byCode(S.target).rtl ? 'rtl' : 'ltr');
     $('fbNext').textContent = msg;
+    knew = !s && result !== 'no' ? { id: id, msg: msg, on: false } : null;
+    againBtn();
     var showAudio = canSpeak || !!SR;
     $('listenAfter').hidden = !showAudio;
     $('micAskRow').hidden = true;
@@ -2229,7 +2269,7 @@
       var et = $('exT'); et.textContent = ''; et.setAttribute('lang', S.target); et.setAttribute('dir', byCode(S.target).rtl ? 'rtl' : 'ltr');
       wordSpans(et, ex[0], '');
       $('exR').textContent = ex[1]; $('exR').hidden = !ex[1];
-      $('exSay').hidden = !canSpeak;
+      $('exSay').hidden = !canSpeak && !REC_EX[S.target];
       $('ex').hidden = false;
     } else $('ex').hidden = true;
     goalCheck(); checkAch();
@@ -2489,10 +2529,21 @@
     });
   }
   function premOn() { return !!(S.prem && S.prem.until && S.prem.until > Date.now()); }
-  function showLimit() {
+  /* the free 7 days can be used once: per account (S.flags is synced) and per device (kept after a reset or in another account) */
+  var TRIALK = 'wt-trial';
+  function trialUsed() {
+    var here = false; try { here = !!localStorage.getItem(TRIALK); } catch (e) {}
+    return !!(here || S.flags.trial || (S.prem && S.prem.trial));
+  }
+  function limitHit() { return !premOn() && todayCards() >= FREE_LIMIT; }
+  /* back = what to open again once the cards are unlimited; without it the word cards */
+  var limBack = null;
+  function showLimit(back) {
     screen('limit');
+    limBack = back || null;
     $('limTitle').textContent = 'That\'s ' + FREE_LIMIT + ' cards today!';
     $('limShareNote').hidden = true;
+    $('limPrem').hidden = trialUsed();
     refShow();
   }
   function showSkinPick() { screen('skinPick'); skinGrid($('skinList')); }
@@ -2508,6 +2559,7 @@
     $('setSfx').setAttribute('aria-pressed', S.sfx ? 'true' : 'false'); $('setSfxV').textContent = S.sfx ? 'On' : 'Off';
     $('setStats').setAttribute('aria-pressed', S.flags.stats === 1 ? 'true' : 'false'); $('setStatsV').textContent = S.flags.stats === 1 ? 'On' : 'Off';
     $('setGoalV').textContent = S.goal;
+    promoShow();
     closeErase();
     fillVoices();
   }
@@ -2537,7 +2589,7 @@
     $('btnLang').hidden = id !== 'study';
     $('btnSet').hidden = id === 'welcome' || id === 'skinPick' || id === 'settings';
     if (id !== 'study') stopRec();
-    if (id !== 'study' && id !== 'talk' && synth) { try { synth.cancel(); } catch (e) {} }
+    if (id !== 'study' && id !== 'talk') hush();
     if (id !== 'study' && id !== 'talk' && recog) { try { recog.__off = true; recog.abort(); } catch (e) {} }
     if (id !== 'study' && id !== 'talk' && dictCb) { $('dictBox').hidden = true; dictCb = null; }
     try { window.scrollTo(0, 0); } catch (e) {}
@@ -2608,7 +2660,8 @@
     var marks = [1, 5, 10, 25, 50, 75, 100], nx = marks.filter(function (m) { return m > pct; })[0];
     $('goalNext').textContent = pct === 0 ? 'Start any topic to take the first step.' : nx ? 'Next goal: ' + nx + '%' : 'You did it! 🎉';
     var pl = S.placed[S.target];
-    if (!pl && P().t === 0) { S.placed[S.target] = 'offered'; save(); showTest(); return; }
+    /* a new language opens the test by itself, but not after the daily limit: then the menu stays and the test comes another day */
+    if (!pl && P().t === 0 && !limitHit()) { S.placed[S.target] = 'offered'; save(); showTest(); return; }
     if (!S.flags.tour && tourI < 0) { tourI = 0; setTimeout(tourShow, 400); }
     else if (S.flags.tour && S.flags.stats === undefined) setTimeout(function () { if (!$('menu').hidden && tourI < 0 && S.flags.stats === undefined) $('statAsk').hidden = false; }, 1500);
     $('testSmall').textContent = pl && pl !== 'offered' && pl !== 'skipped' ? 'Your level: ' + pl + ' · test again' : '2-minute test';
@@ -2862,7 +2915,12 @@
   });
   $('backAdd').addEventListener('click', showMenu);
   $('limMenu').addEventListener('click', showMenu);
-  $('limTrial').addEventListener('click', function () { S.prem = { until: Date.now() + 7 * DAY, trial: 1 }; save(); toast('⭐ Premium for 7 days: unlimited cards!'); showStudy(); });
+  $('limTrial').addEventListener('click', function () {
+    if (trialUsed()) { $('limPrem').hidden = true; return; } /* used on another device, synced while this screen was open */
+    S.prem = Object.assign({}, S.prem, { until: Date.now() + 7 * DAY, trial: 1 }); S.flags.trial = 1; save(); /* keeps prem.ref: the reward for invites is given once */
+    try { localStorage.setItem(TRIALK, '1'); } catch (e) {}
+    toast('⭐ Premium for 7 days: unlimited cards!'); (limBack || showStudy)();
+  });
   $('limShare').addEventListener('click', function () { shareInvite($('limShareNote')); });
   $('setShare').addEventListener('click', function () { shareInvite($('setShareNote')); });
   $('setInvite').addEventListener('click', function () { var b = $('setRefBox'); b.hidden = !b.hidden; if (!b.hidden) refShow(); });
@@ -2937,6 +2995,7 @@
   /* ---------- level test ---------- */
   var LT = null;
   function showTest() {
+    if (limitHit()) { showLimit(showTest); return; }
     screen('ltest');
     LT = { n: 25, i: 0, lv: 0, run: 0, cap: LV.length - 1, st: {}, miss: {}, used: {}, known: [], ok: 0, busy: false };
     $('ltCard').hidden = false; $('ltDone').hidden = true;
@@ -3033,13 +3092,14 @@
   $('ltSkipAll').addEventListener('click', function () { if (!S.placed[S.target] || S.placed[S.target] === 'offered') S.placed[S.target] = 'skipped'; save(); LT = null; showMenu(); });
   $('backTest').addEventListener('click', showMenu);
   $('btnTest').addEventListener('click', showTest);
-  $('exSay').addEventListener('click', function () { if (cur) { var e = exFor(cur); if (e) speak(e[0], byCode(S.target).tts, 0.85, function () { say(0.9, ''); }); } });
+  $('exSay').addEventListener('click', function () { if (cur) { var e = exFor(cur); if (e) saySentence(e[0], 0.85, function () { say(0.9, ''); }); } });
   $('wipeBtn').addEventListener('click', function () { openErase('wipeBtn', 'wipeBox', 'wipeAcc'); });
   $('wipeNo').addEventListener('click', closeErase);
   $('wipeYes').addEventListener('click', function () {
-    var rs = resetTime();
+    var rs = resetTime(), tried = trialUsed();
     try { localStorage.removeItem(KEY); } catch (e) {}
     S = { native: '', target: '', dir: 'tn', lvl: ALL, tp: ALL, auto: false, play: 'see_cards', voice: {}, sfx: true, goal: 50, ach: {}, placed: {}, maxCombo: 0, flags: {}, skin: '', days: {}, talk: {}, prog: {}, mine: {}, star: {}, groups: {}, edit: {} };
+    if (tried) { S.flags.trial = 1; try { localStorage.setItem(TRIALK, '1'); } catch (e) {} }
     if (owner()) { S.rs = rs; save(); } /* tells the other devices that this was a reset, not a loss */
     if (fbUser) {
       var done = false, go = function () { if (!done) { done = true; location.reload(); } };
@@ -3273,13 +3333,13 @@
     trp.hidden = mode !== 'beg';
     bub.appendChild(trp);
     var ctl = document.createElement('div'); ctl.className = 'bctl';
-    ctlBtn(ctl, '🔊', function () { speak(tg[0], lg.tts, 0.9); }).setAttribute('aria-label', 'Listen');
-    ctlBtn(ctl, '🐢', function () { speak(tg[0], lg.tts, 0.55); }).setAttribute('aria-label', 'Listen slowly');
+    ctlBtn(ctl, '🔊', function () { saySentence(tg[0], 0.9); }).setAttribute('aria-label', 'Listen');
+    ctlBtn(ctl, '🐢', function () { saySentence(tg[0], 0.55); }).setAttribute('aria-label', 'Listen slowly');
     if (hideText) { var sb = ctlBtn(ctl, 'Show text', function () { tx.hidden = false; if (ro) ro.hidden = false; if (hid) hid.remove(); sb.remove(); }); }
     if (mode !== 'beg') { var tb = ctlBtn(ctl, 'Translate', function () { trp.hidden = false; tb.remove(); }); }
     bub.appendChild(ctl);
     $('chat').appendChild(bub);
-    if (who === 'a') speak(tg[0], lg.tts, mode === 'beg' ? 0.8 : 0.95);
+    if (who === 'a') saySentence(tg[0], mode === 'beg' ? 0.8 : 0.95);
     return bub;
   }
   function setMode(m) {
@@ -3288,6 +3348,7 @@
     $('talkModeNote').textContent = MODE_NOTE[m];
   }
   function startTalk(sc, mode) {
+    if (limitHit()) { showLimit(function () { startTalk(sc, mode); }); return; }
     screen('talk');
     TK = { sc: sc, mode: mode || sc[1], i: 0, ok: 0, n: 0, cur: null };
     setMode(TK.mode);
@@ -3299,6 +3360,8 @@
   }
   function talkStep() {
     var ids = TK.sc[2];
+    /* replies count towards the daily limit; a conversation with no replies left may end normally */
+    if (limitHit() && ids.slice(TK.i).some(function (x) { return x.charAt(0) !== 'a'; })) { showLimit(function () { screen('talk'); talkStep(); }); return; }
     $('turn').hidden = true;
     while (TK.i < ids.length && ids[TK.i].charAt(0) === 'a') { addBubble(ids[TK.i], 'a'); TK.i++; }
     if (TK.i >= ids.length) { talkEnd(); return; }
@@ -3336,7 +3399,7 @@
     $('tFbAns').setAttribute('dir', byCode(S.target).rtl ? 'rtl' : 'ltr');
     $('tFbYou').textContent = said ? 'You said: “' + said + '”' : '';
     $('tForm').hidden = true; $('tHintBox').hidden = false; $('tHintBtn').hidden = true;
-    speak(c.tg[0], byCode(S.target).tts, 0.9);
+    saySentence(c.tg[0], 0.9);
     try { $('tNext').focus({ preventScroll: true }); } catch (e) {}
   }
   function talkEnd() {
@@ -3349,7 +3412,7 @@
   $('tForm').addEventListener('submit', function (e) { e.preventDefault(); talkCheck($('tAns').value); });
   $('tSkip').addEventListener('click', function () { if (!TK || !TK.cur) return; TK.n++; showTalkFb('no', 'Here is how to say it:', ''); });
   $('tHintBtn').addEventListener('click', function () { $('tHintBox').hidden = false; $('tHintBtn').hidden = true; });
-  $('tHear').addEventListener('click', function () { if (TK && TK.cur) speak(TK.cur.tg[0], byCode(S.target).tts, 0.85); });
+  $('tHear').addEventListener('click', function () { if (TK && TK.cur) saySentence(TK.cur.tg[0], 0.85); });
   $('tMic').addEventListener('click', function () {
     if (!TK || !TK.cur) return;
     var line = TK.cur;
@@ -3770,7 +3833,9 @@
         });
       });
     });
-    var pa = objs(m.prem), pb = objs(b.prem); if ((+pb.until || 0) > (+pa.until || 0)) m.prem = pb;
+    var pa = objs(m.prem), pb = objs(b.prem); if (pa.trial || pb.trial) m.flags.trial = 1; if ((+pb.until || 0) > (+pa.until || 0)) m.prem = pb;
+    if (pa.ref && !objs(m.prem).ref) m.prem = Object.assign({}, m.prem, { ref: 1 }); /* the reward for invites is given once */
+    if (pb.ref && !objs(m.prem).ref) m.prem = Object.assign({}, m.prem, { ref: 1 });
     m.maxCombo = Math.max(+m.maxCombo || 0, +b.maxCombo || 0);
     ['native', 'target', 'skin', 'nick'].forEach(function (k) { if (!m[k] && b[k]) m[k] = b[k]; });
     if (b.frz) { /* earned = left + used, so a freeze used on one device is not given back by the other */
@@ -3945,10 +4010,22 @@
 
   /* ---------- feedback: saved to Firestore 'feedback' (create-only), read in the Firebase console ---------- */
   function fbData(m) { return { m: m.slice(0, 1500), t: Date.now(), nat: S.native || '', tgt: S.target || '', ui: (navigator.userAgent || '').slice(0, 200), u: fbUser ? fbUser.uid : '', e: fbUser ? (fbUser.email || '') : '' }; }
+  /* Promo code: sent as feedback, it is not sent anywhere but opens unlimited cards for a week, counted from today. No account needed.
+     Anybody can read it here, so it protects nothing. Not in the iPhone app: the App Store forbids own unlock codes (guideline 3.1.1). */
+  var PROMO = 'wordtrainer', PROMO_DAYS = 7;
+  function promoDate() { return new Date(S.prem.until).toLocaleDateString(S.native || undefined); }
+  function promoShow() { var on = premOn() && !!S.prem.promo; $('promoRow').hidden = !on; if (on) $('promoV').textContent = '⭐ Unlimited until ' + promoDate(); }
+  function promoTry(t) {
+    if (t.toLowerCase().replace(/[\s.!"'«»“”-]+/g, '') !== PROMO || (window.WTNATIVE && IOS)) return false;
+    S.prem = Object.assign({}, S.prem, { until: Math.max(Date.now() + PROMO_DAYS * DAY, (S.prem && +S.prem.until) || 0), promo: 1 }); save();
+    $('fbText').value = ''; fbMsg('🎉 The code works! Unlimited until ' + promoDate()); promoShow();
+    return true;
+  }
   function fbMsg(t) { var n = $('fbMsg'); n.textContent = t || ''; n.hidden = !t; }
   $('setFb').addEventListener('click', function () { var b = $('fbBox'); b.hidden = !b.hidden; fbMsg(''); if (!b.hidden) { fbLoad().catch(function () {}); $('fbText').focus(); } });
   $('fbSend').addEventListener('click', function () {
     var m = $('fbText').value.trim(); if (m.length < 3) { $('fbText').focus(); return; }
+    if (promoTry(m)) return;
     var btn = $('fbSend'); btn.disabled = true; fbMsg('Sending…');
     var data = fbData(m);
     fbLoad().then(function (f) { return f.feedback(data); }).then(function () {
