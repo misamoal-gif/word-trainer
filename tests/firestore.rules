@@ -62,6 +62,29 @@ service cloud.firestore {
         && request.time < resource.data.t + duration.value(36, 'h');
     }
 
+    // Promo codes. The owner makes them in the Firebase console: promo/{CODE} = {days, max, used, end}.
+    // days = how long, max = for how many accounts (1 if left out), used = how many have used it, end = last moment (may be left out).
+    // The app can look up one code by its name, never list them, and can only count itself in: once per account, not above max.
+    match /promo/{code} {
+      function mark() { return /databases/$(database)/documents/promoUse/$(request.auth.uid)/c/$(code); }
+      allow get: if signedIn();
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used'])
+        && request.resource.data.used == int(resource.data.get('used', 0)) + 1
+        && request.resource.data.used <= int(resource.data.get('max', 1))
+        && (!('end' in resource.data) || request.time < resource.data.end)
+        && !exists(mark()) && existsAfter(mark());
+    }
+    // promoUse/{uid}/c/{code} = this account has used the code. It can go only after the progress, when the account is deleted.
+    match /promoUse/{uid}/c/{code} {
+      function promo() { return /databases/$(database)/documents/promo/$(code); }
+      allow read: if isMe(uid);
+      allow create: if isMe(uid)
+        && request.resource.data.keys().hasOnly(['t']) && request.resource.data.t == request.time
+        && getAfter(promo()).data.used == int(get(promo()).data.get('used', 0)) + 1;
+      allow delete: if isMe(uid) && !exists(/databases/$(database)/documents/progress/$(uid));
+    }
+
     // League: everyone can see names and card counts; each player writes only their own entry.
     match /league/{period}/p/{uid} {
       allow read: if true;

@@ -502,7 +502,8 @@
   .seg.play button { color: rgba(255,255,255,0.8); font-size: 0.9375rem; padding: 10px 16px; }
   .seg.play button[aria-pressed="true"] { background: var(--yellow); color: #1B1033; }
   #voiceSel { flex: 1; min-width: 0; }
-  .acctbox input { flex: 1 1 100%; }
+  .acctbox input, .promobox input { flex: 1 1 100%; min-width: 0; }
+  #setPromo > span { white-space: nowrap; } #promoIn { text-transform: uppercase; } #promoIn::placeholder { text-transform: none; }
   .week.fc i { background: #7FD8FF; }
   #rFrz, #rFrz2 { display: block; margin-top: 4px; }
   #ftIn { width: 100%; box-sizing: border-box; font: 500 1rem/1.4 var(--body); padding: 12px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); resize: vertical; }
@@ -665,6 +666,12 @@
         <button type="button" class="primary" id="setShare">📨 Share my invite link</button>
         <p class="vtip" id="setShareNote" hidden></p>
         <div class="reflist" id="setRefs"></div>
+      </div>
+      <button type="button" class="setbtn" id="setPromo"><span>🎁 Promo code</span><small id="promoV"></small></button>
+      <div class="remrow promobox" id="promoBox" hidden>
+        <input type="text" id="promoIn" maxlength="40" placeholder="Enter the code" aria-label="Enter the code" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button type="button" class="primary" id="promoGo">Apply</button>
+        <p dir="auto" class="vtip" id="promoMsg" role="status" hidden></p>
       </div>
     </div>
     <p class="label">Style</p>
@@ -2469,6 +2476,7 @@
     $('setSfx').setAttribute('aria-pressed', S.sfx ? 'true' : 'false'); $('setSfxV').textContent = S.sfx ? 'On' : 'Off';
     $('setStats').setAttribute('aria-pressed', S.flags.stats === 1 ? 'true' : 'false'); $('setStatsV').textContent = S.flags.stats === 1 ? 'On' : 'Off';
     $('setGoalV').textContent = S.goal;
+    $('promoBox').hidden = true; promoShow();
     closeErase();
     fillVoices();
   }
@@ -3432,7 +3440,7 @@
     if (window.WTFB) { fbHook(window.WTFB); return Promise.resolve(window.WTFB); }
     if (fbLoading) return fbLoading;
     fbLoading = new Promise(function (ok, no) {
-      var sc = document.createElement('script'); sc.src = 'fb.js?v=59'; sc.async = true;
+      var sc = document.createElement('script'); sc.src = 'fb.js?v=68'; sc.async = true;
       sc.onload = function () { if (window.WTFB) ok(window.WTFB); else { fbLoading = null; no({ code: 'load' }); } };
       sc.onerror = function () { fbLoading = null; no({ code: 'auth/network-request-failed' }); };
       document.head.appendChild(sc);
@@ -3683,6 +3691,8 @@
       });
     });
     var pa = objs(m.prem), pb = objs(b.prem); if ((+pb.until || 0) > (+pa.until || 0)) m.prem = pb;
+    if (pa.ref && !objs(m.prem).ref) m.prem = Object.assign({}, m.prem, { ref: 1 }); /* the reward for invites is given once */
+    if (pb.ref && !objs(m.prem).ref) m.prem = Object.assign({}, m.prem, { ref: 1 });
     m.maxCombo = Math.max(+m.maxCombo || 0, +b.maxCombo || 0);
     ['native', 'target', 'skin', 'nick'].forEach(function (k) { if (!m[k] && b[k]) m[k] = b[k]; });
     if (b.frz) { /* earned = left + used, so a freeze used on one device is not given back by the other */
@@ -3743,6 +3753,38 @@
       SY.bye = 1; sySave(); f.out().catch(function () { delete SY.bye; sySave(); setAcct(); });
     };
     cloudPush().then(go); setTimeout(go, 4000); /* no internet: the unsent answers are set aside */
+  });
+  /* ---------- promo code: unlimited cards for some days ---------- */
+  /* The codes are in Firestore (see promo in tests/firestore.rules), not in this page, where anybody could read them.
+     The App Store does not allow an app to unlock anything with its own codes (guideline 3.1.1), so the iPhone app has no such field. */
+  $('setPromo').hidden = !!(window.WTNATIVE && IOS);
+  var promoBusy = false;
+  function promoMsg(t) { var n = $('promoMsg'); n.textContent = t || ''; n.hidden = !t; }
+  function promoShow() { $('promoV').textContent = premOn() ? '⭐ Unlimited until ' + premDate() : 'Unlimited cards for some time'; }
+  function premDate() { return new Date(S.prem.until).toLocaleDateString(S.native || undefined); }
+  $('setPromo').addEventListener('click', function () {
+    var b = $('promoBox'); b.hidden = !b.hidden; promoMsg('');
+    if (!b.hidden) { fbLoad().catch(function () {}); $('promoIn').focus(); }
+  });
+  $('promoIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('promoGo').click(); } });
+  $('promoGo').addEventListener('click', function () {
+    var code = $('promoIn').value.replace(/\s+/g, '').toUpperCase(), u = fbUser;
+    if (promoBusy) return;
+    if (!code) { $('promoIn').focus(); return; }
+    if (navigator.onLine === false) { promoMsg('No internet connection. Try again later.'); return; }
+    if (!u) { promoMsg('Sign in first: a code works once for each account.'); $('acctBox').hidden = false; fbLoad().catch(function () {}); return; }
+    if (/[\/.]|^__/.test(code)) { promoMsg('There is no such code. Check the spelling.'); return; }
+    promoBusy = true; $('promoGo').disabled = true; promoMsg('Checking the code…');
+    var end = function (t) { promoBusy = false; $('promoGo').disabled = false; promoMsg(t); };
+    fbLoad().then(function (f) { return f.promo(code, u.uid); }).then(function (r) {
+      if (gone || fbUser !== u) { end(''); return; }
+      if (r.no) { end(r.no === 'end' ? 'This code has expired.' : r.no === 'full' ? 'This code has already been used up.' : 'There is no such code. Check the spelling.'); return; }
+      /* used before (t): the days count from that moment, so entering the code again only brings back what was lost with a reset */
+      var had = Math.max(Date.now(), (S.prem && +S.prem.until) || 0), until = (r.t || had) + r.days * DAY;
+      if (until <= had) { end('You have already used this code.'); return; }
+      S.prem = Object.assign({}, S.prem, { until: until }); save();
+      $('promoIn').value = ''; end('🎉 The code works! Unlimited until ' + premDate()); promoShow();
+    }).catch(function (e) { end(e && (e.code === 'unavailable' || e.code === 'auth/network-request-failed') ? 'No internet connection. Try again later.' : 'Something went wrong. Try again.'); });
   });
   /* ---------- delete account (Google Play requires it in the app) ---------- */
   function delMsg(t) { var n = $('delMsg'); n.textContent = t || ''; n.hidden = !t; }
