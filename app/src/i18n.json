@@ -1,0 +1,15 @@
+{
+  "ru": ["Включить", "Выключить", "Каждый день в {0}", "Уведомления для приложения выключены. Разреши их в настройках телефона.", "Пора учить слова 🔥", "Хватит 5 минут, чтобы не прервать серию."],
+  "uk": ["Увімкнути", "Вимкнути", "Щодня о {0}", "Сповіщення для застосунку вимкнені. Дозволь їх у налаштуваннях телефона.", "Час для слів 🔥", "Вистачить 5 хвилин, щоб не перервати серію."],
+  "nl": ["Aanzetten", "Uitzetten", "Elke dag om {0}", "Meldingen staan uit voor deze app. Sta ze toe in de instellingen van je telefoon.", "Tijd voor je woorden 🔥", "5 minuten zijn genoeg om je reeks vast te houden."],
+  "de": ["Einschalten", "Ausschalten", "Jeden Tag um {0}", "Mitteilungen sind für diese App ausgeschaltet. Erlaube sie in den Telefoneinstellungen.", "Zeit für deine Wörter 🔥", "5 Minuten reichen, um deine Serie zu halten."],
+  "es": ["Activar", "Desactivar", "Todos los días a las {0}", "Las notificaciones de esta app están desactivadas. Actívalas en los ajustes del teléfono.", "Es hora de tus palabras 🔥", "Bastan 5 minutos para mantener tu racha."],
+  "fr": ["Activer", "Désactiver", "Tous les jours à {0}", "Les notifications de cette appli sont désactivées. Autorise-les dans les réglages du téléphone.", "C'est l'heure de tes mots 🔥", "5 minutes suffisent pour garder ta série."],
+  "pt": ["Ativar", "Desativar", "Todos os dias às {0}", "As notificações deste app estão desativadas. Permita-as nas configurações do telefone.", "Hora das suas palavras 🔥", "5 minutos bastam para manter sua sequência."],
+  "it": ["Attiva", "Disattiva", "Ogni giorno alle {0}", "Le notifiche di questa app sono disattivate. Consentile nelle impostazioni del telefono.", "È ora delle tue parole 🔥", "Bastano 5 minuti per mantenere la tua serie."],
+  "pl": ["Włącz", "Wyłącz", "Codziennie o {0}", "Powiadomienia tej aplikacji są wyłączone. Zezwól na nie w ustawieniach telefonu.", "Czas na słówka 🔥", "Wystarczy 5 minut, aby utrzymać serię."],
+  "tr": ["Aç", "Kapat", "Her gün saat {0}", "Bu uygulamanın bildirimleri kapalı. Telefon ayarlarından izin ver.", "Kelime zamanı 🔥", "Serini korumak için 5 dakika yeter."],
+  "ar": ["تشغيل", "إيقاف", "كل يوم في {0}", "إشعارات هذا التطبيق متوقفة. اسمح بها من إعدادات الهاتف.", "حان وقت كلماتك 🔥", "تكفي 5 دقائق للحفاظ على سلسلة أيامك."],
+  "zh": ["开启", "关闭", "每天 {0}", "此应用的通知已关闭。请在手机设置中允许通知。", "该学单词了 🔥", "只需 5 分钟即可保持连续学习。"],
+  "hu": ["Bekapcsolás", "Kikapcsolás", "Minden nap {0}", "Az alkalmazás értesítései ki vannak kapcsolva. Engedélyezd őket a telefon beállításaiban.", "Ideje a szavaknak 🔥", "5 perc elég, hogy megőrizd a sorozatodat."]
+}

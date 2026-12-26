@@ -1,0 +1,53 @@
+# Builds the iPhone app (folder app/) and really starts it on a virtual iPhone. Nothing is published, no Apple account is needed.
+# GitHub is often short of Macs and gives up on a job after 15 minutes, so there are eight tries, one after another, until a Mac
+# comes. Every second one asks for an Intel Mac: it has Xcode 26.6 instead of 27, which is enough for this check.
+name: App iPhone
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['app/**', '!app/android/**', '!app/scripts/check-android.sh', '.github/workflows/app-iphone*.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: app-iphone-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  try1:
+    uses: ./.github/workflows/app-iphone-try.yml
+    with: { mac: macos-26-intel }
+  try2:
+    needs: [try1]
+    if: ${{ !cancelled() && needs.try1.outputs.started != 'yes' }}
+    uses: ./.github/workflows/app-iphone-try.yml
+    with: { mac: xcode-27 }
+  try3:
+    needs: [try1, try2]
+    if: ${{ !cancelled() && needs.try1.outputs.started != 'yes' && needs.try2.outputs.started != 'yes' }}
+    uses: ./.github/workflows/app-iphone-try.yml
+    with: { mac: macos-26-intel }
+  try4:
+    needs: [try1, try2, try3]
+    if: ${{ !cancelled() && needs.try1.outputs.started != 'yes' && needs.try2.outputs.started != 'yes' && needs.try3.outputs.started != 'yes' }}
+    uses: ./.github/workflows/app-iphone-try.yml
+    with: { mac: xcode-27 }
+  try5:
+    needs: [try1, try2, try3, try4]
+    if: ${{ !cancelled() && needs.try1.outputs.started != 'yes' && needs.try2.outputs.started != 'yes' && needs.try3.outputs.started != 'yes' && needs.try4.outputs.started != 'yes' }}
+    uses: ./.github/workflows/app-iphone-try.yml
+    with: { mac: macos-26-intel }
+  try6:
+    needs: [try1, try2, try3, try4, try5]
+    if: ${{ !cancelled() && needs.try1.outputs.started != 'yes' && needs.try2.outputs.started != 'yes' && needs.try3.outputs.started != 'yes' && needs.try4.outputs.started != 'yes' && needs.try5.outputs.started != 'yes' }}
+    uses: ./.github/workflows/app-iphone-try.yml
+    with: { mac: xcode-27 }
+  try7:
+    needs: [try1, try2, try3, try4, try5, try6]
+    if: ${{ !cancelled() && needs.try1.outputs.started != 'yes' && needs.try2.outputs.started != 'yes' && needs.try3.outputs.started != 'yes' && needs.try4.outputs.started != 'yes' && needs.try5.outputs.started != 'yes' && needs.try6.outputs.started != 'yes' }}
+    uses: ./.github/workflows/app-iphone-try.yml
+    with: { mac: macos-26-intel }
+  try8:
+    needs: [try1, try2, try3, try4, try5, try6, try7]
+    if: ${{ !cancelled() && needs.try1.outputs.started != 'yes' && needs.try2.outputs.started != 'yes' && needs.try3.outputs.started != 'yes' && needs.try4.outputs.started != 'yes' && needs.try5.outputs.started != 'yes' && needs.try6.outputs.started != 'yes' && needs.try7.outputs.started != 'yes' }}
+    uses: ./.github/workflows/app-iphone-try.yml
+    with: { mac: xcode-27 }
