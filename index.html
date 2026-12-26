@@ -1961,8 +1961,8 @@
     hush(); closePop(); dinged = voiced = false;
     $('match').hidden = true;
     ['prompt', 'word'].forEach(function (id) { $(id).hidden = false; });
+    if (limitHit()) { showLimit(); return; }
     if ((S.play === 'see_cards' || S.play === 'mix') && sinceMatch >= 8 && matchPool().length >= 5) { showMatch(); return; }
-    if (!premOn() && todayCards() >= FREE_LIMIT) { showLimit(); return; }
     cur = pickNext();
     answered = false;
     $('after').hidden = true;
@@ -2450,8 +2450,12 @@
     });
   }
   function premOn() { return !!(S.prem && S.prem.until && S.prem.until > Date.now()); }
-  function showLimit() {
+  function limitHit() { return !premOn() && todayCards() >= FREE_LIMIT; }
+  /* back = what to open again once the cards are unlimited; without it the word cards */
+  var limBack = null;
+  function showLimit(back) {
     screen('limit');
+    limBack = back || null;
     $('limTitle').textContent = 'That\'s ' + FREE_LIMIT + ' cards today!';
     $('limShareNote').hidden = true;
     refShow();
@@ -2566,7 +2570,8 @@
     var marks = [1, 5, 10, 25, 50, 75, 100], nx = marks.filter(function (m) { return m > pct; })[0];
     $('goalNext').textContent = pct === 0 ? 'Start any topic to take the first step.' : nx ? 'Next goal: ' + nx + '%' : 'You did it! 🎉';
     var pl = S.placed[S.target];
-    if (!pl && P().t === 0) { S.placed[S.target] = 'offered'; save(); showTest(); return; }
+    /* a new language opens the test by itself, but not after the daily limit: then the menu stays and the test comes another day */
+    if (!pl && P().t === 0 && !limitHit()) { S.placed[S.target] = 'offered'; save(); showTest(); return; }
     if (!S.flags.tour && tourI < 0) { tourI = 0; setTimeout(tourShow, 400); }
     else if (S.flags.tour && S.flags.stats === undefined) setTimeout(function () { if (!$('menu').hidden && tourI < 0 && S.flags.stats === undefined) $('statAsk').hidden = false; }, 1500);
     $('testSmall').textContent = pl && pl !== 'offered' && pl !== 'skipped' ? 'Your level: ' + pl + ' · test again' : '2-minute test';
@@ -2778,7 +2783,7 @@
   });
   $('backAdd').addEventListener('click', showMenu);
   $('limMenu').addEventListener('click', showMenu);
-  $('limTrial').addEventListener('click', function () { S.prem = { until: Date.now() + 7 * DAY, trial: 1 }; save(); toast('⭐ Premium for 7 days: unlimited cards!'); showStudy(); });
+  $('limTrial').addEventListener('click', function () { S.prem = { until: Date.now() + 7 * DAY, trial: 1 }; save(); toast('⭐ Premium for 7 days: unlimited cards!'); (limBack || showStudy)(); });
   $('limShare').addEventListener('click', function () { shareInvite($('limShareNote')); });
   $('setShare').addEventListener('click', function () { shareInvite($('setShareNote')); });
   $('setInvite').addEventListener('click', function () { var b = $('setRefBox'); b.hidden = !b.hidden; if (!b.hidden) refShow(); });
@@ -2853,6 +2858,7 @@
   /* ---------- level test ---------- */
   var LT = null;
   function showTest() {
+    if (limitHit()) { showLimit(showTest); return; }
     screen('ltest');
     LT = { n: 25, i: 0, lv: 0, run: 0, cap: LV.length - 1, st: {}, miss: {}, used: {}, known: [], ok: 0, busy: false };
     $('ltCard').hidden = false; $('ltDone').hidden = true;
@@ -3200,6 +3206,7 @@
     $('talkModeNote').textContent = MODE_NOTE[m];
   }
   function startTalk(sc, mode) {
+    if (limitHit()) { showLimit(function () { startTalk(sc, mode); }); return; }
     screen('talk');
     TK = { sc: sc, mode: mode || sc[1], i: 0, ok: 0, n: 0, cur: null };
     setMode(TK.mode);
@@ -3211,6 +3218,8 @@
   }
   function talkStep() {
     var ids = TK.sc[2];
+    /* replies count towards the daily limit; a conversation with no replies left may end normally */
+    if (limitHit() && ids.slice(TK.i).some(function (x) { return x.charAt(0) !== 'a'; })) { showLimit(function () { screen('talk'); talkStep(); }); return; }
     $('turn').hidden = true;
     while (TK.i < ids.length && ids[TK.i].charAt(0) === 'a') { addBubble(ids[TK.i], 'a'); TK.i++; }
     if (TK.i >= ids.length) { talkEnd(); return; }
