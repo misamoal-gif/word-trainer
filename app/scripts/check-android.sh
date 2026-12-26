@@ -32,7 +32,10 @@ adb shell input keyevent 4; sleep 4; adb exec-out screencap -p > $OUT/menu.png
 adb shell dumpsys window | grep mCurrentFocus | tee $OUT/focus-menu.txt
 adb shell input keyevent 4; sleep 2; adb shell dumpsys window | grep mCurrentFocus | tee $OUT/focus-left.txt
 adb logcat -d -v time | sed -n '/SELFTEST {/,$p' | grep -vE 'Handling local request' | head -150 > $OUT/after-back.txt
-adb shell am force-stop $PKG; adb shell cmd connectivity airplane-mode enable; sleep 3; start 2; adb exec-out screencap -p > $OUT/study-offline.png
+adb shell am force-stop $PKG; adb shell cmd connectivity airplane-mode enable
+# the phone needs a moment to drop its connections; a start before that would still have internet
+for n in $(seq 30); do adb shell dumpsys connectivity | grep -q 'Active default network: none' && break; [ $n = 30 ] && echo "airplane mode: still connected after 60 s"; sleep 2; done
+sleep 3; start 2; adb exec-out screencap -p > $OUT/study-offline.png
 grep -hoE '(SELFTEST \{.*|SCREEN \w+)' $OUT/logcat.txt | tee $OUT/result.txt
 grep -E 'FATAL EXCEPTION|AndroidRuntime' $OUT/logcat.txt | grep $PKG && { echo "the app crashed"; exit 1; }
 node app/scripts/check-result.mjs $OUT/result.txt android
