@@ -42,12 +42,26 @@ const browser = await chromium.launch();
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: ${JSON.stringify(a)}, expected ${JSON.stringify(b)}`); };
 const READY = { native: 'uk', target: 'nl', skin: 'sunset', play: 'see_cards', flags: { tour: 1, gpick: 1, stats: 0 }, placed: { nl: 'skipped' }, prog: { nl: { t: 0, st: {} } }, days: {} };
+const EN = { ...READY, target: 'en', placed: { en: 'skipped' }, prog: { en: { t: 0, st: {} } } };
+/* the site with the languages to download, as it is after publishing; net.on = false: no internet; net.cut: the third part stops halfway */
+const SITE = 'https://misamoal-gif.github.io/word-trainer/packs/', packs = join(app, '../packs');
+async function site(p) {
+  p.net = { on: true, got: [] };
+  await p.route(SITE + '**', async (r) => {
+    const f = r.request().url().slice(SITE.length); if (!p.net.on) { await r.abort('internetdisconnected'); return; }
+    if (p.net.hold) await wait(p.net.hold);
+    p.net.got.push(f); let body = await readFile(join(packs, f)); if (p.net.index && f === 'index.json') body = JSON.stringify(p.net.index);
+    if (p.net.cut && /-3\.bin$/.test(f)) body = body.subarray(0, body.length >> 1);
+    await r.fulfill({ body, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/octet-stream' } }).catch(() => {});
+  });
+}
 async function open(state) {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true }), p = await ctx.newPage();
   p.errors = []; p.outside = [];
   p.on('pageerror', (e) => p.errors.push(e.message));
   p.on('request', (r) => { if (!r.url().startsWith(url) && !/^(data|blob):/.test(r.url())) p.outside.push(r.url()); });
   await p.addInitScript(`if (window === top) { (${fakePhone})();\n${bridge}\nwindow.Capacitor.PluginHeaders = window.phone.headers; }`);
+  await site(p);
   if (state) await p.addInitScript((s) => { if (window === top && !localStorage.getItem('test')) { localStorage.setItem('test', 1); localStorage.setItem('woordtrainer-v2', s); } }, JSON.stringify(state));
   await p.goto(url); await wait(700);
   p.tap1 = async (s) => { await p.evaluate((q) => document.querySelector(q).click(), s); await wait(350); };
@@ -61,12 +75,12 @@ async function open(state) {
 
 const tests = {
   'runs as the Android app and asks nothing outside the phone': async () => {
-    const p = await open(READY); await p.study(); eq(await p.screen(), 'study', 'screen');
+    const p = await open(EN); await p.study(); eq(await p.screen(), 'study', 'screen');
     eq(await p.evaluate(() => window.Capacitor.getPlatform()), 'android', 'platform');
     eq(p.outside, [], 'outside requests');
     eq(await p.evaluate(() => navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then((r) => r.length) : 0), 0, 'service workers'); return p;
   },
-  'every language, translation, sentence file and a recording of each language is inside': async () => {
+  'every language, translation, and sentence file is inside': async () => {
     const p = await open(READY);
     eq(await p.evaluate(async () => { const bad = [], get = (f) => fetch(f).then((r) => { if (!r.ok) bad.push(f); return r.json(); });
       const d = {}; for (const c of ['en', 'nl', 'tr', 'es', 'uk', 'fr', 'de', 'pt', 'it', 'pl', 'zh', 'ar', 'hu']) { d[c] = await get('data/' + c + '.json'); await get('ex/' + c + '.json'); }
@@ -74,7 +88,7 @@ const tests = {
       await get('dialogs.json'); return bad; }), [], 'missing files'); return p;
   },
   'a word plays from its recording': async () => {
-    const p = await open(READY); const got = []; p.on('response', (r) => { if (/audio\//.test(r.url())) got.push(r.status()); });
+    const p = await open(EN); const got = []; p.on('response', (r) => { if (/audio\//.test(r.url())) got.push(r.status()); });
     await p.study(); await p.evaluate(() => { const b = [...document.querySelectorAll('#study .listen button, #study .chip')].find((x) => x.offsetParent && !/🎤/.test(x.textContent)); b.click(); }); await wait(500);
     if (!got.length || got.some((s) => s >= 400)) throw new Error('recording: ' + JSON.stringify(got)); return p;
   },
@@ -133,6 +147,43 @@ const tests = {
     await p.evaluate(() => { window.phone.google = null; }); await p.tap1('#acctGoogle'); await wait(300);
     const c = await p.calls('GoogleSignIn.signIn'); eq(c.length, 1, 'calls'); if (!/^380782741273-.*googleusercontent\.com$/.test(c[0].serverClientId)) throw new Error('client id');
     eq(await p.evaluate(() => window.WTFB.user()), null, 'user'); return p;
+  },
+  'a language is downloaded when it is picked, then works without internet, also after a restart': async () => {
+    const p = await open(); const shot = async (n) => { if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${n}.png` }); };
+    await p.tap1('#btnStart'); if (await p.screen() === 'skinPick') await p.tap1('#skinPick button.primary');
+    if (await p.screen() === 'goalPick') await p.tap1('#goalList .mpopt');
+    eq(await p.screen(), 'natPick', 'first question'); eq(await p.evaluate(() => document.querySelectorAll('#natList .lang').length), 14, 'native languages');
+    await p.evaluate(() => [...document.querySelectorAll('#natList .lang')].find((b) => /Русский/.test(b.textContent)).click()); await wait(500);
+    eq(await p.screen(), 'pick', 'languages'); await shot('pick');
+    const labels = await p.evaluate(() => [...document.querySelectorAll('#langList .lang')].map((b) => b.querySelector('.pack').textContent));
+    eq([labels.length, labels.filter((t) => t === '✓ На телефоне').length, labels.filter((t) => /^⬇ \d+ MB$/.test(t)).length], [13, 2, 11], 'labels ' + labels);
+    eq(p.net.got, [], 'nothing downloaded yet');
+    const pick = (n) => p.evaluate((q) => [...document.querySelectorAll('#langList .lang')].find((b) => b.textContent.includes(q)).click(), n);
+    p.net.on = false; await pick('Nederlands'); await wait(500); eq(await p.evaluate(() => [document.querySelector('#packErr').hidden, document.querySelector('#packErr').textContent]), [false, 'Не удалось скачать. Проверь интернет и попробуй ещё раз.'], 'no internet'); await shot('pack-error');
+    await p.back1(); eq([await p.screen(), await p.evaluate(() => document.querySelector('#packBox').hidden), await p.evaluate(() => JSON.parse(localStorage.getItem('woordtrainer-v2')).target)], ['pick', true, ''], 'Back cancels');
+    p.net.on = true; p.net.cut = true; await pick('Nederlands'); await p.waitForSelector('#packErr:not([hidden])'); eq(await p.screen(), 'pick', 'broken connection');
+    p.net.cut = false; p.net.got = []; p.net.hold = 600; await p.tap1('#packAgain'); await wait(500); await shot('pack-progress'); p.net.hold = 0; await p.waitForSelector('#packBox', { state: 'hidden' }); await wait(700);
+    eq([p.net.got.some((f) => /-[12]\.bin/.test(f)), p.net.got.filter((f) => /\.bin/.test(f)).length], [false, 3], 'goes on from what is already here');
+    eq(await p.screen(), 'ltest', 'level test after the download');
+    p.net.on = false; await p.reload(); await wait(700); eq(await p.evaluate(() => window.WTPACK.state('nl')), 'ok', 'after a restart');
+    const bad = await p.evaluate(async () => { /* every recording and picture of the language opens */
+      const out = [], key = (t) => { let h = 0x811c9dc5; for (const b of new TextEncoder().encode(t)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
+      const words = await (await fetch('data/nl.json')).json(); let n = 0;
+      for (const w of words.slice(0, 400)) { const u = window.WTPACK.audio('nl', key(w[0])); if (!u.startsWith('blob:')) continue; const b = await (await fetch(u)).blob(); if (b.type !== 'audio/mpeg' || b.size < 1000) out.push(w[0]); n++; }
+      if (n < 350) out.push('only ' + n + ' recordings');
+      for (const f of new Set(Object.values(await (await fetch('pics/nl.json')).json()))) { const i = new Image(); i.src = window.WTPACK.pic(f); await i.decode().catch(() => out.push(f)); }
+      const a = new Audio(window.WTPACK.audio('nl', key(words[0][0]))); await a.play().catch((e) => out.push('play ' + e.message));
+      return out; });
+    eq(bad, [], 'recordings and pictures'); return p;
+  },
+  'progress from an older app: the menu offers the download, study works without it': async () => {
+    const p = await open(READY); await p.tap1('#btnStart'); eq(await p.evaluate(() => [document.querySelector('#packAsk').hidden, document.querySelector('#packAsk b').textContent]), [false, 'Завантажити озвучення та картинки'], 'offer');
+    if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/menu-offer.png' });
+    await p.tap1('#packAsk'); await p.waitForSelector('#packBox', { state: 'hidden' }); await wait(300); eq(await p.evaluate(() => document.querySelector('#packAsk').hidden), true, 'offer gone');
+    /* the site gets a better version */
+    const list = JSON.parse(await readFile(join(packs, 'index.json'), 'utf8')); list.nl = { ...list.nl, v: '00000000' }; p.net.index = list;
+    await p.reload(); await wait(600); await p.tap1('#btnStart'); await wait(400); eq(await p.evaluate(() => [document.querySelector('#packAsk').hidden, document.querySelector('#packAsk b').textContent]), [false, 'Завантажити нове озвучення та картинки'], 'new version');
+    return p;
   },
   'invite link leads to the site': async () => {
     const p = await open(READY); const h = await p.evaluate(() => document.documentElement.innerHTML.includes("'https://misamoal-gif.github.io/word-trainer/?ref='")); eq(h, true, 'address');

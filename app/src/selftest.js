@@ -3,15 +3,24 @@
 const STATE = 'woordtrainer-v2', wait = (ms) => new Promise((r) => setTimeout(r, ms)), el = (q) => document.querySelector(q);
 const errors = []; addEventListener('error', (e) => errors.push(e.message)); addEventListener('unhandledrejection', (e) => errors.push(String((e.reason && e.reason.message) || e.reason)));
 const click = async (q) => { const b = el(q); if (!b) throw new Error('no ' + q); b.click(); await wait(600); };
+const here = (l) => ['inside', 'ok'].includes(window.WTPACK.state(l.slice(0, 2)));
 const checks = {
+  download: async () => { /* Dutch, from the internet at the first start; later starts have it without internet */
+    for (let i = 0; i < 40 && window.WTPACK.wait(() => {}); i++) await wait(100);
+    if (here('nl')) return 'already here';
+    if (!navigator.onLine) return 'no internet';
+    const t = Date.now(); window.WTPACK.pick('nl', 'Dutch', () => {});
+    while (!here('nl')) { await wait(200); if (!el('#packErr').hidden) throw new Error(el('#packErr').textContent); }
+    return 'done in ' + Math.round((Date.now() - t) / 1000) + ' s'; },
   words: async () => { for (const c of LANGS) { const r = await fetch('data/' + c + '.json'); if (!r.ok || JSON.stringify(await r.json()).length < 1e5) throw new Error(c); } return LANGS.length; },
-  recordings: async () => { for (const f of SAMPLES) { const a = new Audio(f); a.muted = false; await a.play(); for (let i = 0; i < 40 && !(a.currentTime > 0.1); i++) await wait(50); if (!(a.currentTime > 0.1)) throw new Error('silent ' + f); a.pause(); } return SAMPLES.length; },
+  recordings: async () => { let n = 0; for (const [l, key] of SAMPLES.filter((s) => here(s[0]))) { const f = window.WTPACK.audio(l, key), a = new Audio(f); a.muted = false; await a.play(); for (let i = 0; i < 40 && !(a.currentTime > 0.1); i++) await wait(50); if (!(a.currentTime > 0.1)) throw new Error('silent ' + l + ' ' + f); a.pause(); n++; } return n; },
   account: async () => { await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'fb.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); return new Promise((ok) => window.WTFB.onUser((u) => ok(u ? 'signed in' : 'ready'))); },
   study: async () => { await click('#btnStart'); await click('#lvlList .tile:nth-child(2)'); await click('#modePick:not([hidden]) .mpopt.on'); await click('#opts [data-right]'); await wait(700); return Object.keys(JSON.parse(localStorage.getItem(STATE)).prog.nl.st).length; },
-  pictures: async () => { /* 20 pictures of every language, and the one on the card that was just answered */
+  pictures: async () => { /* 20 pictures of every language that is here, and the one on the card that was just answered */
     let n = 0; const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.naturalWidth > 99 ? ok() : no(new Error('small ' + src))); i.onerror = () => no(new Error('no ' + src)); i.src = src; });
-    for (const c of LANGS) { const all = Object.values(await (await fetch('pics/' + c + '.json')).json()); for (let i = 0; i < 20; i++) { await load('pic/' + all[Math.floor(i * all.length / 20)] + '.webp'); n++; } }
-    const card = [...document.querySelectorAll('#study img')].find((i) => i.getAttribute('src').startsWith('pic/') && i.offsetParent); if (!card || !card.naturalWidth) throw new Error('none on the card');
+    for (const c of LANGS.filter(here)) { const all = Object.values(await (await fetch('pics/' + c + '.json')).json()); for (let i = 0; i < 20; i++) { await load(window.WTPACK.pic(all[Math.floor(i * all.length / 20)])); n++; } }
+    if (!here('nl')) return n;
+    const card = [...document.querySelectorAll('#study img')].find((i) => /^(pic\/|blob:)/.test(i.getAttribute('src')) && i.offsetParent); if (!card || !card.naturalWidth) throw new Error('none on the card');
     return n; },
   voices: async () => { for (let i = 0; i < 20 && !speechSynthesis.getVoices().length; i++) await wait(500); return speechSynthesis.getVoices().length; },
   reminder: async () => { if (window.Capacitor.getPlatform() !== 'android') return 'skipped'; el('#remGo').click(); await wait(1500); const l = await window.Capacitor.Plugins.LocalNotifications.getPending(); if (l.notifications.length !== 1) throw new Error('pending ' + l.notifications.length + ' ' + el('#remMsg').textContent); return el('#setRemV').textContent; },
@@ -32,6 +41,6 @@ addEventListener('load', async () => {
   let last = ''; setInterval(() => { const s = el('main > section:not([hidden])'); if (s && s.id !== last) { last = s.id; console.log('SCREEN ' + last); } }, 200);
   const out = { runs, platform: window.Capacitor.getPlatform(), origin: location.origin, online: navigator.onLine, engine: (/(Chrome|Version)\/[\d.]+/.exec(navigator.userAgent) || [''])[0] };
   const failed = [];
-  for (const [n, f] of Object.entries(checks)) { try { out[n] = await Promise.race([f(), wait(40000).then(() => { throw new Error('too slow'); })]); } catch (e) { out[n] = 'FAIL ' + ((e && e.message) || e); failed.push(n); } }
+  for (const [n, f] of Object.entries(checks)) { try { out[n] = await Promise.race([f(), wait(n === 'download' ? 150000 : 40000).then(() => { throw new Error('too slow'); })]); } catch (e) { out[n] = 'FAIL ' + ((e && e.message) || e); failed.push(n); } }
   console.log('SELFTEST ' + JSON.stringify({ ...out, errors, failed }));
 });

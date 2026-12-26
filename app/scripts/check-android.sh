@@ -1,5 +1,6 @@
 #!/bin/bash
-# Installs an APK built with WT_SELFTEST=1 on a fresh virtual Android, in airplane mode, starts it twice and checks what the
+# Installs an APK built with WT_SELFTEST=1 on a fresh virtual Android, starts it once with internet (it downloads a language)
+# and once in airplane mode and checks what the
 # self-test reports, then presses Back. Screenshots and the log go to check/. Usage: check-android.sh <app.apk> (needs KVM)
 # GPU = the emulator's -gpu mode, SOUND = yes or no. Exit code 75: the emulator itself died, which says nothing about the app.
 set -eu
@@ -17,7 +18,6 @@ ${RUNNER:-} emulator -avd t -no-window -no-boot-anim -no-snapshot -gpu "${GPU:-s
 sleep 15; pgrep -f 'qemu-system|emulator' > /dev/null || { echo "the emulator did not start"; exit 1; }
 timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
 sleep 10
-adb shell cmd connectivity airplane-mode enable
 adb shell pm list packages | grep -c .
 adb install "$APK"
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
@@ -25,14 +25,14 @@ adb logcat -c; adb logcat -v brief > $OUT/logcat.txt &
 start() { # number of finished self-tests to wait for
   adb shell am start -W -n $PKG/.MainActivity
   sleep 9; adb exec-out screencap -p > $OUT/start-$1.png
-  for _ in $(seq 60); do [ "$(grep -c 'SELFTEST {' $OUT/logcat.txt || true)" -ge "$1" ] && break; sleep 2; done
+  for _ in $(seq 120); do [ "$(grep -c 'SELFTEST {' $OUT/logcat.txt || true)" -ge "$1" ] && break; sleep 2; done
 }
 start 1; adb exec-out screencap -p > $OUT/study.png
 adb shell input keyevent 4; sleep 4; adb exec-out screencap -p > $OUT/menu.png
 adb shell dumpsys window | grep mCurrentFocus | tee $OUT/focus-menu.txt
 adb shell input keyevent 4; sleep 2; adb shell dumpsys window | grep mCurrentFocus | tee $OUT/focus-left.txt
 adb logcat -d -v time | sed -n '/SELFTEST {/,$p' | grep -vE 'Handling local request' | head -150 > $OUT/after-back.txt
-adb shell am force-stop $PKG; start 2
+adb shell am force-stop $PKG; adb shell cmd connectivity airplane-mode enable; sleep 3; start 2; adb exec-out screencap -p > $OUT/study-offline.png
 grep -hoE '(SELFTEST \{.*|SCREEN \w+)' $OUT/logcat.txt | tee $OUT/result.txt
 grep -E 'FATAL EXCEPTION|AndroidRuntime' $OUT/logcat.txt | grep $PKG && { echo "the app crashed"; exit 1; }
 node app/scripts/check-result.mjs $OUT/result.txt android
@@ -49,4 +49,4 @@ for n in 3 4 5 6 7 8 10 12; do
   else echo "start $n: Back works"; fi
 done
 [ $miss = 0 ] || { echo "Back was ignored in $miss of 8 starts"; exit 1; }
-echo "ok: starts and works without internet, keeps progress, Back button works"
+echo "ok: downloads a language, starts and works without internet, keeps progress, Back button works"

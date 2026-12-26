@@ -22,7 +22,7 @@ jobs:
         run: |
           xcodebuild -version
           npm ci
-          WT_SELFTEST=1 npm run www
+          WT_SELFTEST=1 WT_PACKS_URL=https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/packs/ npm run www
           npx cap sync ios
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO -quiet build
       - name: Start it on a virtual iPhone

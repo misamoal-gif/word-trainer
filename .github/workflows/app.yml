@@ -4,7 +4,7 @@ name: App Android
 on:
   push:
     branches: ['claude/**']
-    paths: ['app/**', '!app/ios/**', '!app/scripts/check-iphone.sh', '.github/workflows/app.yml']
+    paths: ['app/**', 'packs/**', '!app/ios/**', '!app/scripts/check-iphone.sh', '.github/workflows/app.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,7 +26,7 @@ jobs:
         run: |
           npm ci
           sed -i 's/"loggingBehavior": "debug"/"loggingBehavior": "production"/' capacitor.config.json
-          WT_SELFTEST=1 npm run www
+          WT_SELFTEST=1 WT_PACKS_URL=https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/packs/ npm run www
           npx cap sync android
           cd android
           keytool -genkeypair -keystore test.jks -storepass testtest -keypass testtest -alias upload -keyalg RSA -validity 30 -dname CN=test
@@ -35,7 +35,7 @@ jobs:
           # Maven Central sometimes answers "429 Too Many Requests" to GitHub's machines: wait and go on from what is downloaded
           for n in 1 2 3 4; do ./gradlew assembleRelease --console=plain -q 2> gradle.err && break; tail -30 gradle.err; [ $n = 4 ] && exit 1; grep -q 429 gradle.err || exit 1; sleep $((n * 45)); done
           ls -la app/build/outputs/apk/release
-      - name: Start it on a virtual Android without internet
+      - name: Start it on a virtual Android, with internet and then without
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm

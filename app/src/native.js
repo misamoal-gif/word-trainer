@@ -7,6 +7,7 @@ import { Share } from '@capacitor/share';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { SpeechRecognition } from '@capacitor-community/speech-recognition';
+import './packs.js';
 
 const STATE = 'woordtrainer-v2', REMINDER = 'wt-app-reminder';
 const ANDROID = Capacitor.getPlatform() === 'android';
@@ -158,7 +159,7 @@ function pageClose() { const b = $('appPage'); if (b) b.remove(); return !!b; }
 /* ---------- Android's Back button ---------- */
 function back() {
   if (pageClose()) return;
-  const boxes = { ownAsk: null, dictBox: 'dictNo', modePick: 'mpCancel', tourBox: 'tourSkip' };
+  const boxes = { packBox: 'packNo', ownAsk: null, dictBox: 'dictNo', modePick: 'mpCancel', tourBox: 'tourSkip' };
   for (const b of Object.keys(boxes)) if (shown(b)) { if (boxes[b]) $(boxes[b]).click(); return; }
   const now = document.querySelector('main > section:not([hidden])'), id = now && now.id;
   if (id === 'menu') { App.minimizeApp(); return; }
