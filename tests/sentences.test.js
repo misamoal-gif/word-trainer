@@ -4,6 +4,7 @@ const fs = require('fs'), path = require('path'), assert = require('assert');
 const ROOT = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const html = read('index.html');
 const audioKey = new Function(html.match(/function audioKey[\s\S]*?\n  }\n/)[0] + 'return audioKey;')();
+const RECDIR = new Function('return ' + html.match(/var RECDIR = (\{.*?\});/)[1])();
 const langs = Object.keys(new Function('return ' + html.match(/var REC_EX = (\{.*?\});/)[1])());
 
 /* length of an MP3 with a constant bit rate (MPEG-2 layer 3), from its first frame header */
@@ -15,7 +16,7 @@ function seconds(b) {
 for (const lang of langs) {
   const text = (v) => (typeof v === 'string' ? v : v[0]), dlg = JSON.parse(read('dialogs.json')).t[lang];
   const all = new Set([...Object.values(JSON.parse(read('ex/' + lang + '.json'))).map(text), ...Object.keys(dlg).filter((k) => !k.endsWith('.t')).map((k) => text(dlg[k]))]);
-  const dir = path.join(ROOT, 'audio', lang + '-ex'), left = new Set(fs.readdirSync(dir)), bad = [];
+  const dir = path.join(ROOT, 'audio', RECDIR[lang + '-ex'] || lang + '-ex'), left = new Set(fs.readdirSync(dir)), bad = [];
   let bytes = 0;
   for (const t of all) {
     const f = audioKey(t) + '.mp3';

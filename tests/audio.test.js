@@ -6,6 +6,7 @@ const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 
 /* the same functions the page uses */
 const S = { target: 'en' };
+const RECDIR = new Function('return ' + html.match(/var RECDIR = (\{.*?\});/)[1])();
 const exFor = () => null;
 const code = html.match(/var SAYFIX = .*\n\s*var NOEAR = .*\n\s*function sayText[\s\S]*?\n  }\n/)[0] + html.match(/function audioKey[\s\S]*?\n  }\n/)[0];
 const { sayText, audioKey } = new Function('S', 'exFor', code + 'return { sayText: sayText, audioKey: audioKey };')(S, exFor);
@@ -21,18 +22,19 @@ function seconds(file) {
   return (b.length - i) * 8 / (rates[b[i + 2] >> 4] * 1000);
 }
 
-const rows = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/en.json'), 'utf8'));
+const rows = (l) => JSON.parse(fs.readFileSync(path.join(ROOT, 'data/' + l + '.json'), 'utf8'));
+/* British words, American words, and the American word that a British card can also play */
+const list = [...rows('en').flatMap((r) => [['en', r[0]], ['us', r[5]]]), ...rows('us').map((r) => ['us', r[0]])];
 const bad = [];
 let n = 0;
-for (const r of rows) {
-  for (const [dir, w] of [['en', r[0]], ['en-us', r[5]]]) {
-    if (!w) continue;
-    const t = sayText({ w }, w), f = path.join(ROOT, 'audio', dir, audioKey(t) + '.mp3');
-    n++;
-    if (!fs.existsSync(f)) { bad.push(w + ': no recording'); continue; }
-    const s = seconds(f), max = 1.4 + 0.09 * Math.max(0, t.length - 5);
-    if (s < 0.4 || s > max) bad.push(w + ': ' + s.toFixed(2) + ' s');
-  }
+for (const [lang, w] of list) {
+  if (!w) continue;
+  S.target = lang;
+  const t = sayText({ w }, w), f = path.join(ROOT, 'audio', RECDIR[lang], audioKey(t) + '.mp3');
+  n++;
+  if (!fs.existsSync(f)) { bad.push(lang + ' ' + w + ': no recording'); continue; }
+  const s = seconds(f), max = 1.4 + 0.09 * Math.max(0, t.length - 5);
+  if (s < 0.4 || s > max) bad.push(lang + ' ' + w + ': ' + s.toFixed(2) + ' s');
 }
 assert.deepStrictEqual(bad, [], bad.length + ' bad recordings');
 console.log('ok: ' + n + ' English recordings');

@@ -83,7 +83,7 @@ const tests = {
   'every language, translation, and sentence file is inside': async () => {
     const p = await open(READY);
     eq(await p.evaluate(async () => { const bad = [], get = (f) => fetch(f).then((r) => { if (!r.ok) bad.push(f); return r.json(); });
-      const d = {}; for (const c of ['en', 'nl', 'tr', 'es', 'uk', 'fr', 'de', 'pt', 'it', 'pl', 'zh', 'ar', 'hu', 'ru']) { d[c] = await get('data/' + c + '.json'); await get('ex/' + c + '.json'); }
+      const d = {}; for (const c of ['en', 'us', 'nl', 'tr', 'es', 'uk', 'fr', 'de', 'pt', 'it', 'pl', 'zh', 'ar', 'hu', 'ru']) { d[c] = await get('data/' + c + '.json'); await get('ex/' + c + '.json'); }
       for (const c of ['ru', 'uk', 'nl', 'de', 'es', 'fr', 'pt', 'it', 'pl', 'tr', 'ar', 'zh', 'hu']) await get('i18n/' + c + '.json');
       await get('dialogs.json'); return bad; }), [], 'missing files'); return p;
   },

@@ -11,8 +11,9 @@ const { COUNTS, LANGS, NATIVES, FLAG, glossKey } = new Function(code + 'return {
 const LEVELS = ['A0', 'A1', 'A2', 'B1', 'B2', 'C1'], dialogs = json('dialogs.json');
 
 const learn = LANGS.map((l) => l.code).sort(), speak = NATIVES.map((n) => n.code).sort();
-assert.deepStrictEqual(learn, speak, 'the languages to learn and the native languages are the same');
-assert.strictEqual(new Set(learn).size, 14);
+/* English can be learned in two kinds: en = British, us = American */
+assert.deepStrictEqual(learn, speak.concat('us').sort(), 'the languages to learn and the native languages are the same');
+assert.strictEqual(new Set(learn).size, 15);
 
 const bad = [], data = {};
 for (const l of learn) {
@@ -30,7 +31,7 @@ let pairs = 0, words = 0;
 for (const n of NATIVES) {
   const file = n.col ? null : json('natives/' + n.code + '.json');
   for (const l of learn) {
-    if (l === n.code) continue;
+    if (l === n.code || (l === 'us' && n.code === 'en')) continue;
     pairs++;
     for (const r of data[l]) {
       words++;
@@ -39,7 +40,7 @@ for (const n of NATIVES) {
     }
   }
 }
-assert.strictEqual(pairs, 14 * 13);
+assert.strictEqual(pairs, 14 * 13 + 13);
 const by = {}; bad.forEach((b) => { const k = b.split(':')[0]; by[k] = (by[k] || 0) + 1; });
 assert.deepStrictEqual(bad.slice(0, 20), [], bad.length + ' problems ' + JSON.stringify(by));
 console.log('ok: ' + pairs + ' pairs of languages, ' + words + ' translations');
