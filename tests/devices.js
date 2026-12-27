@@ -77,14 +77,19 @@ async function phone(cloud, id, st, sy, opt) {
       for (let i = 0; i < n; i++) {
         if (i) { await click('#btnNext'); await wait(150); }
         if (!await click(wrong ? '#opts button:not([data-right])' : '#opts [data-right]')) throw new Error('no card on screen');
-        await wait(550);
+        /* a tapped card is saved only when the answer screen opens: 0.7 s after a right answer, 1.1 s after a wrong one */
+        await p.waitForFunction(() => !document.getElementById('after').hidden); await wait(50);
       }
     },
     /* the question about progress that the account does not have */
     asked: () => p.evaluate(() => { const q = document.getElementById('ownAsk'); return q.hidden ? null : { why: !document.getElementById('ownWhy').hidden, list: document.getElementById('ownList').textContent }; }),
     reply: async (yes) => { if (!await o.asked()) throw new Error('no question on the screen'); await click(yes ? '#ownYes' : '#ownNo'); await wait(FB ? 2500 : 1700); },
     aside: (u) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || '[]'), 'wt-old:' + id + (u || 'U1')),
-    pushed: () => wait(FB ? 5200 : 4600), /* the app saves 4 seconds after an answer */
+    /* the app saves 4 seconds after an answer; on a busy computer it may take longer, so an online phone gets time to finish */
+    pushed: async () => {
+      await wait(FB ? 5200 : 4600); if (o.offline) return;
+      for (let i = 0; i < 20 && await p.evaluate(() => { const y = JSON.parse(localStorage.getItem('wt-sync')) || {}; return (y.mt || 0) > (y.st || 0); }); i++) await wait(200);
+    },
     visible: async (v) => { await p.evaluate((v) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => !v }); document.dispatchEvent(new Event('visibilitychange')); }, v); await wait(FB ? 900 : 400); } };
   return o;
 }

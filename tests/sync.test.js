@@ -35,6 +35,12 @@ const tests = {
     await A.answer(4); await A.pushed(); await B.answer(1); await B.pushed();
     eq([count(await cw()), count(await B.prog())], [10, 10], 'words in cloud and on B: 5 old + 4 of A + 1 of B'); await A.open(); eq(count(await A.prog()), 10, 'A after reopening');
   },
+  'An answer tapped just before leaving the app is saved and reaches the other phone': async ({ cloud, dev, cw }) => {
+    const st = state(words('x', 5)); await cloud.set('U1', { s: JSON.stringify(st), t: T, v: 1 }); const A = await dev(st, synced), B = await dev(st, synced); await A.open(); await B.open();
+    await A.answer(1); await A.click('#btnNext'); await wait(150); await A.click('#opts button:not([data-right])'); await A.visible(false);
+    const wrong = (o) => Object.values(o).filter((e) => e.s === 'learn').length; eq([wrong(await A.prog()), wrong(await cw())], [1, 1], 'wrong answer on the phone and in the cloud');
+    await A.open(); await B.open(); eq([wrong(await A.prog()), wrong(await B.prog()), Object.values((await A.st()).days)[0].c], [1, 1, 2], 'after reopening: A, B, cards today');
+  },
   'Different words on two offline phones are all kept': async ({ cloud, dev, cw }) => {
     await cloud.set('U1', { s: JSON.stringify(state(words('b', 20))), t: T, v: 1, n: 5 });
     const A = await dev(state(words('a', 30)), { uid: 'U1', mt: T + 1000, st: T - 9e6, n: 3 }); await A.open();
