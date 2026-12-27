@@ -57,9 +57,9 @@ process.on('unhandledRejection', (e) => { console.log(e.message); process.exit(1
     const r = await pop(p, '#exT .tw'); ok(r.above && r.inside, 'example: ' + r.text); if (SHOTS) await p.screenshot({ path: SHOTS + '/example-' + t + '.png' });
     await p.mouse.click(5, 5); ok(!(await p.locator('.wpop').count()), 'a tap elsewhere closes it');
     await p.waitForTimeout(6000); await log(p); await p.click('#exSay'); await p.waitForTimeout(200); await p.evaluate(() => document.querySelector('#listenAfter [data-speak]').click()); await p.waitForTimeout(300);
-    l = await log(p); ok(l.length === 3 && starts.test(l[0]) && stops.test(l[1]) && l[2].startsWith('rec ' + t + '/'), 'example, then the word: the first voice stops, then the second starts: ' + l.join(' | '));
+    l = await log(p); ok(l.length === 3 && starts.test(l[0]) && stops.test(l[1]) && l[2].startsWith('rec ' + (t === 'en' ? 'en-GB' : t) + '/'), 'example, then the word: the first voice stops, then the second starts: ' + l.join(' | '));
     await p.click('#exSay'); await p.click('#exSay'); await p.evaluate(() => document.querySelector('#listenAfter [data-speak]').click()); await p.waitForTimeout(400);
-    l = await log(p); ok(!/OVERLAP/.test(l.join()) && l[l.length - 1].startsWith('rec ' + t + '/'), 'quick taps: only the last one is heard: ' + l.join(' | '));
+    l = await log(p); ok(!/OVERLAP/.test(l.join()) && l[l.length - 1].startsWith('rec ' + (t === 'en' ? 'en-GB' : t) + '/'), 'quick taps: only the last one is heard: ' + l.join(' | '));
     await p.waitForTimeout(3000); await p.click('#exSay'); await p.waitForTimeout(200); await log(p); await p.click('#btnNext'); await p.waitForTimeout(200); l = await log(p); ok(l.length === 1 && stops.test(l[0]), 'the next card starts in silence: ' + l.join(' | ')); await p.context().close();
   }
   {
