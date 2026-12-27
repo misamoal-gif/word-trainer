@@ -50,24 +50,24 @@ process.on('unhandledRejection', (e) => { console.log(e.message); process.exit(1
   }
   /* English sentences are recorded, Dutch ones are read by the phone's voice */
   for (const t of ['en', 'nl']) {
-    const p = await open('ru', t, 'sentences'), rec = t === 'en', starts = rec ? /^rec en-ex\// : /^say /, stops = rec ? /^stop/ : /^cut/;
+    const p = await open('ru', t, 'sentences'), rec = t === 'en', starts = rec ? /^rec en-GB-ex\// : /^say /, stops = rec ? /^stop/ : /^cut/;
     await p.waitForSelector('#word.cloze .tw'); await p.waitForTimeout(300); await log(p);
     await p.evaluate(() => document.querySelector('#opts .opt[data-right]').click()); await p.waitForSelector('#after:not([hidden])'); await p.waitForTimeout(1800);
     let l = await log(p); ok(starts.test(l[0]) && (rec ? l.length === 1 : l.length === 2 && /^end /.test(l[1])), t + ', right answer in a sentence: it is read once and to the end: ' + l.join(' | '));
     const r = await pop(p, '#exT .tw'); ok(r.above && r.inside, 'example: ' + r.text); if (SHOTS) await p.screenshot({ path: SHOTS + '/example-' + t + '.png' });
     await p.mouse.click(5, 5); ok(!(await p.locator('.wpop').count()), 'a tap elsewhere closes it');
     await p.waitForTimeout(6000); await log(p); await p.click('#exSay'); await p.waitForTimeout(200); await p.evaluate(() => document.querySelector('#listenAfter [data-speak]').click()); await p.waitForTimeout(300);
-    l = await log(p); ok(l.length === 3 && starts.test(l[0]) && stops.test(l[1]) && l[2].startsWith('rec ' + t + '/'), 'example, then the word: the first voice stops, then the second starts: ' + l.join(' | '));
+    l = await log(p); ok(l.length === 3 && starts.test(l[0]) && stops.test(l[1]) && l[2].startsWith('rec ' + (t === 'en' ? 'en-GB' : t) + '/'), 'example, then the word: the first voice stops, then the second starts: ' + l.join(' | '));
     await p.click('#exSay'); await p.click('#exSay'); await p.evaluate(() => document.querySelector('#listenAfter [data-speak]').click()); await p.waitForTimeout(400);
-    l = await log(p); ok(!/OVERLAP/.test(l.join()) && l[l.length - 1].startsWith('rec ' + t + '/'), 'quick taps: only the last one is heard: ' + l.join(' | '));
+    l = await log(p); ok(!/OVERLAP/.test(l.join()) && l[l.length - 1].startsWith('rec ' + (t === 'en' ? 'en-GB' : t) + '/'), 'quick taps: only the last one is heard: ' + l.join(' | '));
     await p.waitForTimeout(3000); await p.click('#exSay'); await p.waitForTimeout(200); await log(p); await p.click('#btnNext'); await p.waitForTimeout(200); l = await log(p); ok(l.length === 1 && stops.test(l[0]), 'the next card starts in silence: ' + l.join(' | ')); await p.context().close();
   }
   {
     const p = await open('ru', 'en', 'see_cards', true); await p.evaluate(() => document.getElementById('btnLang').click()); await p.waitForSelector('#talkList .fold', { state: 'attached' }); await p.waitForTimeout(500); await log(p);
     await p.evaluate(() => { document.querySelector('#talkList .fold').click(); document.querySelector('#talkList .grid .tile').click(); document.querySelector('#mpList .on').click(); }); await p.waitForSelector('#chat .bub'); await p.waitForTimeout(500);
-    let l = await log(p); ok(l.length === 1 && /^rec en-ex\//.test(l[0]), 'conversation without a voice on the device: the line is played: ' + l.join(' | '));
+    let l = await log(p); ok(l.length === 1 && /^rec en-GB-ex\//.test(l[0]), 'conversation without a voice on the device: the line is played: ' + l.join(' | '));
     await p.waitForTimeout(3000); await p.click('#chat .bctl button:nth-child(2)'); await p.waitForTimeout(200); l = await log(p);
-    ok(l.length === 1 && /^rec en-ex\//.test(l[0]) && await p.evaluate(() => rate()) === 0.75, '   slowly: ' + l.join(' | '));
+    ok(l.length === 1 && /^rec en-GB-ex\//.test(l[0]) && await p.evaluate(() => rate()) === 0.75, '   slowly: ' + l.join(' | '));
     await p.click('#backTalk'); await p.waitForTimeout(200); l = await log(p); ok(l.length === 1 && l[0] === 'stop', '   back to the menu: silence'); ok(!p.err.length, '   no errors ' + p.err.join('; ')); await p.context().close();
   }
   for (const right of [true, false]) {
@@ -78,7 +78,7 @@ process.on('unhandledRejection', (e) => { console.log(e.message); process.exit(1
   {
     /* no voice on the device: English sentences sound anyway, in the other languages the word is played */
     for (const t of ['en', 'nl']) {
-      const p = await open('uk', t, 'sentences', true), one = t === 'en' ? /^rec en-ex\// : /^rec nl\//;
+      const p = await open('uk', t, 'sentences', true), one = t === 'en' ? /^rec en-GB-ex\// : /^rec nl\//;
       await p.waitForSelector('#word.cloze .tw'); await p.waitForTimeout(300); await log(p);
       await p.evaluate(() => document.querySelector('#opts .opt[data-right]').click()); await p.waitForSelector('#after:not([hidden])'); await p.waitForTimeout(500);
       let l = await log(p); ok(l.length === 1 && one.test(l[0]), t + ', no voice on the device, right answer: ' + l.join(' | '));
