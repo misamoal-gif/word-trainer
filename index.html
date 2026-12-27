@@ -2200,6 +2200,9 @@
   var late = null, lateT = 0;
   function finishSoon(result, ms) { late = result; lateT = setTimeout(finishNow, ms); }
   function finishNow() { if (!late) return; var r = late; late = null; clearTimeout(lateT); finish(r); }
+  /* the phone may close an app in the background without a warning: save the tapped answer first, without a voice.
+     This runs before the sync that starts on leaving, so the answer goes with it. */
+  document.addEventListener('visibilitychange', function () { if (document.hidden && late) { finishNow(); hush(); } });
 
   /* "Repeat this word": a word known the first time counts as learned and never comes back. The button on its answer screen
      puts it into repetition from the start, like a missed word; a second tap takes that back. */
