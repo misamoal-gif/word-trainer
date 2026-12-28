@@ -25,7 +25,7 @@ const checks = {
     const card = [...document.querySelectorAll('#study img')].find((i) => /^(pic\/|blob:)/.test(i.getAttribute('src')) && i.offsetParent); if (!card || !card.naturalWidth) throw new Error('none on the card');
     return n; },
   voices: async () => { for (let i = 0; i < 20 && !speechSynthesis.getVoices().length; i++) await wait(500); return speechSynthesis.getVoices().length; },
-  reminder: async () => { if (window.Capacitor.getPlatform() !== 'android') return 'skipped'; el('#remGo').click(); await wait(1500); const l = await window.Capacitor.Plugins.LocalNotifications.getPending(); if (l.notifications.length !== 1) throw new Error('pending ' + l.notifications.length + ' ' + el('#remMsg').textContent); return el('#setRemV').textContent; },
+  reminder: async () => { if (window.Capacitor.getPlatform() !== 'android') return 'skipped'; el('#remGo').click(); await wait(1500); const l = await window.Capacitor.Plugins.LocalNotifications.getPending(); if (l.notifications.length < 29 || !l.notifications.every((n) => n.title && n.body)) throw new Error('pending ' + l.notifications.length + ' ' + el('#remMsg').textContent); return el('#setRemV').textContent; },
   pages: async () => { /* the real web view: each page opens over the app and has its own text */
     for (const [link, text] of [['#setTerms', 'Terms of use'], ['#setPrivacy', 'Privacy']]) {
       await click(link); await wait(700); const f = el('#appPage'); if (!f || !f.lastChild.shadowRoot.textContent.includes(text)) throw new Error(link);

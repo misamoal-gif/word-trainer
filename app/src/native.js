@@ -111,8 +111,9 @@ put('SpeechRecognition', Recognition);
 Object.defineProperty(navigator, 'share', { value: (d) => Share.share({ title: d.title, text: d.text, url: d.url }), configurable: true });
 
 /* ---------- daily reminder: a notification from the app instead of a calendar file ---------- */
-const nativeLang = () => { try { return JSON.parse(localStorage.getItem(STATE)).native || 'en'; } catch (e) { return 'en'; } };
-const translated = (list) => fetch('i18n/' + nativeLang() + '.json').then((r) => r.json()).catch(() => ({})).then((d) => list.map((t) => d[t] || t));
+/* One notification for each of the next days, because each says how many words wait on that day (WTREM.plan in index.html).
+   They are set again whenever the app is left, so the numbers are right; after 30 days without the app they stop. */
+const DAYS = 30;
 function reminderShow(msg) {
   const t = localStorage.getItem(REMINDER);
   $('setRemV').textContent = t ? 'Every day at ' + t : 'Off';
@@ -120,17 +121,20 @@ function reminderShow(msg) {
   $('remOff').hidden = !t;
   $('remMsg').textContent = msg || ''; $('remMsg').hidden = !msg;
 }
-const reminderCancel = () => LocalNotifications.cancel({ notifications: [{ id: 1 }] }).catch(() => {});
+const reminderCancel = (from = 1) => LocalNotifications.cancel({ notifications: Array.from({ length: DAYS + 1 - from }, (_, i) => ({ id: from + i })) }).catch(() => {});
+async function reminderSet(time) {
+  const [hour, minute] = time.split(':').map(Number), plan = window.WTREM.plan(hour, minute);
+  /* a few minutes late is fine; asking for the exact minute would open Android's "Alarms & reminders" settings page */
+  if (plan.length) await LocalNotifications.schedule({ notifications: plan.map((r, i) => ({ id: i + 1, title: r.title, body: r.body, channelId: 'reminder', isExactNotification: false, schedule: { at: r.at, allowWhileIdle: true } })) });
+  if (plan.length < DAYS) await reminderCancel(plan.length + 1); /* the same number replaces the old one; the rest goes */
+}
 async function reminderOn() {
-  const time = $('remTime').value || '19:00', [hour, minute] = time.split(':').map(Number);
+  const time = $('remTime').value || '19:00';
   let p = await LocalNotifications.checkPermissions();
   if (p.display !== 'granted') p = await LocalNotifications.requestPermissions();
   if (p.display !== 'granted') { reminderShow('Notifications are off for this app. Allow them in the phone settings.'); return; }
-  const [name, title, body] = await translated(['Daily reminder', 'Time for your words 🔥', '5 minutes are enough to keep your streak.']);
-  await reminderCancel();
-  if (ANDROID) await LocalNotifications.createChannel({ id: 'reminder', name, importance: 4 });
-  /* a few minutes late is fine; asking for the exact minute would open Android's "Alarms & reminders" settings page */
-  await LocalNotifications.schedule({ notifications: [{ id: 1, title, body, channelId: 'reminder', isExactNotification: false, schedule: { on: { hour, minute }, allowWhileIdle: true } }] });
+  if (ANDROID) await LocalNotifications.createChannel({ id: 'reminder', name: $('setRem').firstElementChild.textContent, importance: 4 });
+  await reminderSet(time);
   localStorage.setItem(REMINDER, time); reminderShow();
 }
 async function reminderOff() { await reminderCancel(); localStorage.removeItem(REMINDER); reminderShow(); }
@@ -173,6 +177,13 @@ function back() {
   if (b) b.click(); else App.minimizeApp();
 }
 if (ANDROID) App.addListener('backButton', back);
+
+document.addEventListener('visibilitychange', () => {
+  const time = localStorage.getItem(REMINDER);
+  if (!document.hidden || !time) return;
+  /* asked first, because schedule() would show Android's question to someone who has switched notifications off */
+  LocalNotifications.checkPermissions().then((p) => p.display === 'granted' && reminderSet(time)).catch(() => {}); /* on an error the ones set before stay */
+});
 
 /* The page's own listeners sit on the buttons; these run first, on the way down, and replace them. */
 document.addEventListener('click', (e) => {
