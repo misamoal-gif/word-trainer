@@ -72,7 +72,7 @@ process.on('unhandledRejection', (e) => { console.log(e.message); process.exit(1
   p = await open(200, 0); await p.talk(); ok(await p.on1('limTrial'), 'the free week is offered the first time'); await p.click('#limTrial'); await later(p); await again(p);
   await p.talk(); ok(await p.on1('limit') && !await p.on1('limPrem') && await p.on1('limShare'), 'after the week it is not offered again'); await shot(p, 'limit-used');
   await p.evaluate(() => document.getElementById('limTrial').click()); ok(await p.on1('limit'), 'and the button does nothing');
-  await p.click('#btnSet'); await p.click('#wipeBtn'); await Promise.all([p.waitForNavigation(), p.click('#wipeYes')]);
+  await p.click('#btnSet'); await p.click('#setOver'); await p.click('#wipeBtn'); await Promise.all([p.waitForNavigation(), p.click('#wipeYes')]);
   await p.evaluate(([k, d]) => { const s = JSON.parse(localStorage.getItem(k)) || {}; s.days = { [d]: { c: 200, ok: 0, l: 0, ms: 0, tk: 0 } }; Object.assign(s, { native: 'uk', target: 'en', skin: 'sunset', placed: { en: 'skipped' }, flags: { tour: 1, gpick: 1, stats: 0 } }); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, day]);
   await again(p); await p.talk(); ok(await p.on1('limit') && !await p.on1('limPrem'), 'Start from scratch does not give it back'); await p.end('trial');
   p = await open(200, 0); await p.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); s.prem = { until: 1, trial: 1 }; localStorage.setItem(k, JSON.stringify(s)); }, KEY);
