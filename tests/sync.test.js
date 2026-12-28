@@ -6,8 +6,21 @@
      FB=<bundle made from fb-entry.js> firebase emulators:exec --only firestore --project demo-wt "node tests/sync.test.js"
      The bundle must connect to the emulator and take the user from window.name; it never talks to the live project.
    Needs the playwright package. */
-const { runTests, wait, words, state, eq, count, NOW, SEC, T, DAY, FB, OLD_PAGE } = require('./devices.js');
+const { runTests, wait, words, state, eq, count, KEY, NOW, SEC, T, DAY, FB, OLD_PAGE } = require('./devices.js');
 const synced = { uid: 'U1', mt: T, st: T };
+
+const W = (id, w) => ({ id, w, tr: 'слово ' + w });
+/* A and B start with the same data. Each changes it (written straight into the phone's memory, as the app itself would save it);
+   A saves first, B was open or offline the whole time. */
+async function two({ cloud, dev }, start, onA, onB) {
+  const st = state(words('x', 5), { star: {}, mine: {}, groups: {}, edit: {} }); start(st); await cloud.set('U1', { s: JSON.stringify(st), t: T, v: 1, n: 3 });
+  const A = await dev(st, Object.assign({ n: 3 }, synced)), B = await dev(st, Object.assign({ n: 3 }, synced)); await A.open(); await B.open();
+  const change = async (P, f) => { P.offline = true; const s = await P.st(); f(s);
+    await P.p.evaluate(([k, s]) => { localStorage.setItem(k, s); const y = JSON.parse(localStorage.getItem('wt-sync')); y.mt = Math.max(Date.now(), y.st + 1); localStorage.setItem('wt-sync', JSON.stringify(y)); }, [KEY, JSON.stringify(s)]); await P.open(); };
+  await change(A, onA); A.offline = false; await A.open(); await change(B, onB); B.offline = false; await B.visible(true); await wait(FB ? 2500 : 300);
+  const b = await B.st(), c = JSON.parse((await cloud.get('U1')).s); await A.open(); const a = await A.st();
+  return { A, B, all: (f, want, what) => { eq(f(c), want, 'cloud: ' + what); eq(f(b), want, 'B: ' + what); eq(f(a), want, 'A: ' + what); } };
+}
 
 /* ---------- scenarios ---------- */
 const tests = {
@@ -41,6 +54,42 @@ const tests = {
     const wrong = (o) => Object.values(o).filter((e) => e.lv === 0).length; eq([wrong(await A.prog()), wrong(await cw())], [1, 1], 'wrong answer on the phone and in the cloud');
     await A.open(); await B.open(); eq([wrong(await A.prog()), wrong(await B.prog()), Object.values((await A.st()).days)[0].c], [1, 1, 2], 'after reopening: A, B, cards today');
   },
+  /* ---------- marked words, own words, groups, corrected translations and settings, changed on two phones ----------
+     two(change): A changes something and it is saved; B still has the old data, answers a card and saves. Gives the states of the cloud, B and A. */
+  'Taking a mark off (also with the dictionary button) stays, when the other phone saves later': async (t) => {
+    const r = await two(t, (s) => { s.star.nl = { x1: 1, x2: 1 }; }, (s) => { delete s.star.nl.x1; }, (s) => { s.star.nl.x3 = 1; });
+    r.all((s) => Object.keys(s.star.nl).sort(), ['x2', 'x3'], 'marked words');
+  },
+  'A deleted own word and its progress stay deleted; one added on the other phone is kept': async (t) => {
+    const r = await two(t, (s) => { s.mine.nl = [W('m1', 'huisje'), W('m2', 'boompje')]; s.prog.nl.st['my:m1'] = { s: 'done', m: SEC - 99 }; }, (s) => { s.mine.nl = [W('m2', 'boompje')]; delete s.prog.nl.st['my:m1']; }, (s) => { s.mine.nl.push(W('m3', 'fietsje')); });
+    r.all((s) => [s.mine.nl.map((w) => w.id).sort(), !!s.prog.nl.st['my:m1']], [['m2', 'm3'], false], 'own words');
+  },
+  'The same word added from the dictionary on both phones is there once, with its progress and mark': async (t) => {
+    const r = await two(t, () => {}, (s) => { s.mine.nl = [W('ka', 'huisje')]; s.star.nl = { 'my:ka': 1 }; }, (s) => { s.mine.nl = [W('kb', 'huisje')]; s.star.nl = { 'my:kb': 1 }; s.prog.nl.st['my:kb'] = { s: 'learn', lv: 2, due: 90, m: SEC }; s.groups.nl = [{ id: 'g1', n: 'G', w: ['my:kb'] }]; });
+    r.all((s) => [s.mine.nl.map((w) => w.id), Object.keys(s.star.nl), (s.prog.nl.st['my:ka'] || {}).lv, !!s.prog.nl.st['my:kb'], s.groups.nl[0].w], [['ka'], ['my:ka'], 2, false, ['my:ka']], 'word');
+  },
+  'Groups: a deleted group, a word taken out and a new name stay': async (t) => {
+    const r = await two(t, (s) => { s.groups.nl = [{ id: 'g1', n: 'One', w: ['x1', 'x2'] }, { id: 'g2', n: 'Two', w: [] }]; }, (s) => { s.groups.nl = [{ id: 'g1', n: 'New', w: ['x2'] }]; }, (s) => { s.groups.nl[0].w.push('x3'); });
+    r.all((s) => s.groups.nl.map((g) => [g.id, g.n, g.w.slice().sort()]), [['g1', 'New', ['x2', 'x3']]], 'groups');
+  },
+  'Corrected translations of both phones are kept, a restored original stays': async (t) => {
+    const r = await two(t, (s) => { s.edit['nl>ru'] = { x1: 'old', x2: 'two' }; s.mine.nl = [W('m1', 'huisje')]; }, (s) => { s.edit['nl>ru'] = { x2: 'two', x3: 'A' }; s.mine.nl[0].tr = 'домишко'; }, (s) => { s.edit['nl>ru'].x4 = 'B'; });
+    r.all((s) => [Object.entries(s.edit['nl>ru']).sort(), s.mine.nl[0].tr], [[['x2', 'two'], ['x3', 'A'], ['x4', 'B']], 'домишко'], 'translations');
+  },
+  'Settings: what was changed on one phone is not put back by the other': async (t) => {
+    const r = await two(t, (s) => Object.assign(s, { sfx: true, anim: true, auto: false, goal: 50 }), (s) => { s.anim = false; s.goal = 100; s.skin = 'calm'; s.flags.stats = 1; }, (s) => { s.sfx = false; });
+    r.all((s) => [s.anim, s.goal, s.skin, s.flags.stats, s.sfx], [false, 100, 'calm', 1, false], 'settings');
+    eq(await r.B.p.evaluate(() => [document.documentElement.getAttribute('data-anim'), document.documentElement.getAttribute('data-skin'), document.getElementById('setAnimV').textContent === document.getElementById('setSfxV').textContent]), ['off', 'calm', true], 'B shows them at once');
+  },
+  'A copy saved by an older version does not switch animations': async ({ cloud, dev }) => {
+    const st = state(words('x', 5), { sfx: true, anim: false }); await cloud.set('U1', { s: JSON.stringify(st), t: T, v: 1, n: 3 }); const A = await dev(st, Object.assign({ n: 3 }, synced)); await A.open();
+    const o = JSON.parse(JSON.stringify(st)); delete o.anim; o.prog.nl.st.z = { s: 'done', m: SEC }; await cloud.set('U1', { s: JSON.stringify(o), t: NOW, v: 1, n: 4 }); await A.visible(true);
+    const s = await A.st(); eq([!!s.prog.nl.st.z, s.anim], [true, false], 'answer received, animations');
+  },
+  'An answer tapped just before pressing Update is saved': async ({ cloud, dev, cw }) => {
+    const st = state(words('x', 5)); await cloud.set('U1', { s: JSON.stringify(st), t: T, v: 1 }); const A = await dev(st, synced); await A.open(); await A.answer(1); await A.click('#btnNext'); await wait(150);
+    await A.click('#opts button:not([data-right])'); await A.click('#newVerGo'); await wait(FB ? 3000 : 2200); eq([await A.prog(), await cw()].map((o) => Object.values(o).filter((e) => e.lv === 0).length), [1, 1], 'phone, cloud');
+  },
   'Different words on two offline phones are all kept': async ({ cloud, dev, cw }) => {
     await cloud.set('U1', { s: JSON.stringify(state(words('b', 20))), t: T, v: 1, n: 5 });
     const A = await dev(state(words('a', 30)), { uid: 'U1', mt: T + 1000, st: T - 9e6, n: 3 }); await A.open();
@@ -60,7 +109,7 @@ const tests = {
     const st = state(words('x', 5)); await cloud.set('U1', { s: JSON.stringify(st), t: T, v: 1 });
     const A = await dev(st, synced), B = await dev(st, synced); await A.open(); await B.open();
     A.offline = true; await A.answer(2); await A.pushed(); await B.answer(1, true); await B.pushed();
-    A.offline = false; await A.visible(true); await wait(FB ? 2500 : 0); /* Firebase makes a pause after a failed try */ const bad = Object.entries(await B.prog()).filter((e) => e[1].s === 'learn')[0][0], w = await cw();
+    A.offline = false; await A.visible(true); await wait(FB ? 2500 : 0); /* Firebase makes a pause after a failed try */ const bad = Object.entries(await B.prog()).filter((e) => e[1].lv === 0)[0][0], w = await cw();
     eq(Object.keys(w).sort(), [...new Set(Object.keys(await A.prog()).concat(bad))].sort(), 'cloud'); if (count(w) < 7) throw new Error('answers lost: ' + count(w));
   },
   'Phone clock 10 minutes behind: nothing is lost': async ({ cloud, dev, cw }) => {
