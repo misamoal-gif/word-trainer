@@ -54,11 +54,11 @@ const contrast = () => {
     ok(!p.err.length, 'no errors ' + p.err.join('; ')); await p.context().close();
   }
   {
-    const p = await open('ru'); await menu(p); await p.click('#btnSet'); ok(await p.getAttribute('#setAnim', 'aria-pressed') === 'true', 'Settings: animations are on by default');
+    const p = await open('ru'); await menu(p); await p.click('#btnSet'); await p.click('#setStyle'); ok(await p.getAttribute('#setAnim', 'aria-pressed') === 'true', 'Settings: animations are on by default');
     await p.click('#setAnim'); ok((await p.evaluate((k) => JSON.parse(localStorage.getItem(k)).anim, KEY)) === false && !(await p.isVisible('#cheer')), '   switched off and saved');
     await p.reload(); await study(p); let n = 0; for (let i = 1; i <= 10; i++) { if (i > 1) await next(p); if (await answer(p)) n++; n += await p.locator('#party > *').count(); }
     ok(n === 0 && await p.locator('.card.hot').count() === 0 && await p.textContent('#combo') === '🔥 10 подряд', '   after a restart: 10 right answers without animations, the counter stays'); await shot(p, 'off');
-    await p.click('#btnSet'); await p.click('#setAnim'); ok(await p.isVisible('#cheer'), '   switched on: shows an example at once'); await p.waitForTimeout(500); await shot(p, 'settings');
+    await p.click('#btnSet'); await p.click('#setStyle'); await p.click('#setAnim'); ok(await p.isVisible('#cheer'), '   switched on: shows an example at once'); await p.waitForTimeout(500); await shot(p, 'settings');
     ok(!p.err.length, 'no errors ' + p.err.join('; ')); await p.context().close();
   }
   {
@@ -67,7 +67,7 @@ const contrast = () => {
   }
   for (const k of ['sunset', 'night', 'mono', 'calm']) {
     const p = await open('ru', { skin: k, days: { [new Date().toLocaleDateString('sv')]: { c: 60, ok: 50, l: 20, ms: 0, tk: 0, g: 1 } } }), low = {}, look = async (n) => { await p.waitForTimeout(350); const c = await p.evaluate(contrast); Object.keys(c).forEach((x) => { low[n + ' ' + x] = c[x]; }); if (SHOTS) await p.screenshot({ path: `${SHOTS}/${k}-${n}.png`, fullPage: n === 'settings' }); };
-    await look('welcome'); await menu(p); await look('menu'); await p.click('#btnSet'); await look('settings'); await p.goto(url); await study(p); await look('card'); await answer(p); await look('right'); await next(p); await answer(p, false); await look('wrong');
+    await look('welcome'); await menu(p); await look('menu'); await p.click('#btnSet'); await look('settings'); for (const g of ['Style', 'Acct', 'Day', 'Langs', 'Sound', 'About', 'Over']) { await p.click('#set' + g); await look('settings'); } await p.goto(url); await study(p); await look('card'); await answer(p); await look('right'); await next(p); await answer(p, false); await look('wrong');
     await p.click('#modeBtn'); await look('modes'); await p.goto(url); await menu(p); await p.evaluate(() => document.getElementById('btnLeague').click()); await look('league');
     await p.goto(url); await menu(p); await p.evaluate(() => { document.getElementById('btnReport').click(); }); await look('report');
     if (k === 'mono' || k === 'calm') ok(!Object.keys(low).length, k + ': all text readable ' + JSON.stringify(low, null, 1)); else console.log('  info ' + k + ': weak contrast in the old theme ' + Object.keys(low).length);
@@ -75,7 +75,7 @@ const contrast = () => {
   }
   const keys = ['Black and white', 'Calm', '✨ Answer animations', 'Good start!', 'Great run!', 'You are on fire!', 'Unstoppable!', 'So cool!', 'Word machine!', 'Legend!', 'A hundred! Incredible!'];
   for (const n of fs.readdirSync(path.join(SITE, 'i18n')).map((f) => f.slice(0, 2))) {
-    const t = JSON.parse(fs.readFileSync(path.join(SITE, 'i18n', n + '.json'))), p = await open(n); await menu(p); await p.click('#btnSet'); await p.click('#setAnim'); await p.click('#setAnim'); await p.waitForTimeout(500);
+    const t = JSON.parse(fs.readFileSync(path.join(SITE, 'i18n', n + '.json'))), p = await open(n); await menu(p); await p.click('#btnSet'); await p.click('#setStyle'); await p.click('#setAnim'); await p.click('#setAnim'); await p.waitForTimeout(500);
     const r = await p.evaluate(() => { const q = (s) => document.querySelector(s), c = q('#cheer').getBoundingClientRect(); return [q('#setSkins').textContent, q('#setAnim').textContent, q('#cheerT').textContent, c.left >= 0 && c.right <= innerWidth]; });
     ok(keys.every((k) => t[k]) && r[0].includes(t[keys[0]]) && r[0].includes(t.Calm) && r[1].includes(t[keys[2]]) && r[2] === t[keys[5]] && r[3], n + ': ' + r[1] + ' | ' + r[2]);
     if (n === 'ar') await shot(p, 'ar'); await p.context().close();

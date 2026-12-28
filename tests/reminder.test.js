@@ -23,7 +23,7 @@ process.on('unhandledRejection', (e) => { console.log(e.message); process.exit(1
       window.reg = []; PeriodicSyncManager.prototype.register = async (t, o) => { window.reg.push([t, o.minInterval]); }; PeriodicSyncManager.prototype.unregister = async (t) => { window.reg.push(['-' + t]); };
     }, [JSON.stringify({ native, target: 'en', skin: 'sunset', lvl: 'all', tp: 'all', play: 'see_cards', dir: 'tn', goal: 50, flags: { tour: 1, gpick: 1, stats: 0 }, placed: { en: 'skipped' }, prog: { en: { t: 9, st } }, days: days || {} }), installed]);
     await p.goto(url); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(600);
-    await p.evaluate(() => document.querySelector('.start').click()); await p.waitForSelector('#lvlList .tile'); await p.click('#btnSet'); await p.click('#setRem'); return p;
+    await p.evaluate(() => document.querySelector('.start').click()); await p.waitForSelector('#lvlList .tile'); await p.click('#btnSet'); await p.click('#setDay'); await p.click('#setRem'); return p;
   };
   const today = (() => { const d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); })();
   const wake = async (p, hour, visible) => {
