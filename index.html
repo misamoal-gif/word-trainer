@@ -2707,7 +2707,7 @@
     $('setAutoV').textContent = S.auto ? 'On' : 'Off';
     $('setSfx').setAttribute('aria-pressed', S.sfx ? 'true' : 'false'); $('setSfxV').textContent = S.sfx ? 'On' : 'Off';
     animShow();
-    $('setStats').setAttribute('aria-pressed', S.flags.stats === 1 ? 'true' : 'false'); $('setStatsV').textContent = S.flags.stats === 1 ? 'On' : 'Off';
+    $('setStats').setAttribute('aria-pressed', S.flags.stats === 1 ? 'true' : 'false'); $('setStatsV').textContent = S.flags.stats === 1 ? 'On' : S.flags.stats === 0 ? 'Off' : '—';
     $('setGoalV').textContent = S.goal; $('setDayV').textContent = S.goal + ' cards a day';
     $('setLangsV1').textContent = $('setNatV').textContent; $('setLangsV2').textContent = $('setTgtV').textContent;
     promoShow();
@@ -3836,6 +3836,30 @@
   $('statNo').addEventListener('click', function () { setStats(false); });
   $('setStats').addEventListener('click', function () { setStats(S.flags.stats !== 1); });
   if (S.flags.stats === 1) anEv('wt_start', { native: S.native || '-', target: S.target || '-' });
+
+  /* ---------- visit counter: visits/{UTC day} = {app_people, app_opens, site_people, site_opens} ----------
+     Adds 1 to the numbers of the day and sends nothing about the person or the phone. "People" are phones and browsers: this one
+     remembers only the last day it was counted (VISITK). Whoever switched the anonymous statistics off is not counted.
+     A return after half an hour or on another day is a new opening. Without internet nothing is counted. */
+  var VISITK = 'wt-visit', VISITS = 'https://firestore.googleapis.com/v1/projects/word-trainer-f1cde/databases/(default)/documents:commit?key=AIzaSyACEVtSNKq95j35EQscINK7YGP1oQaVpuI';
+  var visitDay = '', visitLeft = 0;
+  function visit() {
+    if (!VISITS || S.flags.stats === 0 || !window.fetch || (!window.WTNATIVE && !/\./.test(location.hostname.replace(/^127\..*/, '')))) return; /* not on a developer's own computer */
+    var day = new Date().toISOString().slice(0, 10), kind = window.WTNATIVE ? 'app' : 'site', last = '';
+    try { last = localStorage.getItem(VISITK) || ''; } catch (e) {}
+    var add = [kind + '_opens'].concat(last === day ? [] : [kind + '_people']);
+    visitDay = day;
+    fetch(VISITS, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ writes: [{ transform: {
+      document: 'projects/word-trainer-f1cde/databases/(default)/documents/visits/' + day,
+      fieldTransforms: add.map(function (f) { return { fieldPath: f, increment: { integerValue: '1' } }; }) } }] }) })
+      .then(function (r) { if (r.ok) try { localStorage.setItem(VISITK, day); } catch (e) {} else visitDay = ''; })
+      .catch(function () { visitDay = ''; });
+  }
+  visit();
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { visitLeft = Date.now(); return; }
+    if (!visitDay || Date.now() - visitLeft > 18e5 || visitDay !== new Date().toISOString().slice(0, 10)) visit();
+  });
 
   /* ---------- account + cloud sync (Firebase, fb.js is loaded only when needed) ---------- */
   var SYNCK = 'wt-sync', SY = {}, fbUser = null, pushT = 0, fbLoading = null, fbHooked = false;
