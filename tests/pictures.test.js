@@ -20,8 +20,8 @@ process.on('unhandledRejection', (e) => { console.log(e.message); process.exit(1
     p.on('pageerror', (e) => err.push(e.message)); if (fail) await p.route('**/pic/*.webp', (r) => r.abort());
     await p.addInitScript(([k, s]) => { localStorage.setItem(k, s); }, [KEY, JSON.stringify({ native: 'ru', target: 'nl', skin: 'sunset', lvl: 'A1', play, dir, goal: 50, flags: { tour: 1, gpick: 1, stats: 0 }, placed: { nl: 'skipped' }, prog: { nl: { t: 0, st: DONE } }, days: {} })]);
     await p.goto(url); await p.evaluate(() => document.querySelector('.start').click());
-    await p.waitForSelector('.tile'); await p.waitForTimeout(300);
-    await p.evaluate(() => [...document.querySelectorAll('.tile')].find((x) => /^\W*A1/.test(x.textContent)).click());
+    await p.waitForSelector('#lvlList .tile'); await p.waitForTimeout(300);
+    await p.evaluate(() => [...document.querySelectorAll('#lvlList .tile')].find((x) => /^\W*A1/.test(x.textContent)).click());
     await p.waitForSelector('#modePick:not([hidden])'); await p.evaluate(() => document.querySelector('#mpList .on').click());
     await p.waitForSelector('#study:not([hidden])'); await p.waitForTimeout(700);
     const seen = [], shot = (n) => OUT && p.screenshot({ path: path.join(OUT, play + '-' + dir + (fail ? '-nofile' : '') + '-' + n + '.png') });
