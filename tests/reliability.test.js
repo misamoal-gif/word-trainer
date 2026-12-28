@@ -62,7 +62,8 @@ process.on('unhandledRejection', (e) => { console.log(e.message); process.exit(1
     await p.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
     await p.waitForFunction(async () => (await caches.keys()).join().includes('v999') && !(await caches.keys()).some((k) => /woordtrainer/.test(k) && !/v999/.test(k)));
     await p.waitForFunction(async () => { const a = (await navigator.serviceWorker.getRegistration()).active; return a.state === 'activated' && navigator.serviceWorker.controller === a; }); await p.waitForTimeout(300);
-    ok(await p.locator('#study').isVisible(), 'update while learning: the page is not reloaded');
+    ok(await p.locator('#study').isVisible() && await p.isVisible('#newVer'), 'update while learning: the page is not reloaded, the new version is offered: ' + await p.textContent('#newVer b'));
+    if (!broken) { await p.evaluate(() => { window.before = 1; }); await p.click('#newVerGo'); await p.waitForFunction(() => !window.before && document.querySelector('.start')); ok(!(await p.isVisible('#newVer')), 'the button "Update" loads the new version'); await study(p); }
     const pics = await p.evaluate(async () => (await (await caches.open('wt-pic-1')).keys()).length); ok(pics > 0, 'update keeps the pictures: ' + pics);
     await c.setOffline(true); await p.reload(); let works = true; await study(p).catch(() => { works = false; });
     ok(works, 'without internet after an update' + (broken ? ' whose words could not be downloaded' : '') + ': the words open');
@@ -71,7 +72,7 @@ process.on('unhandledRejection', (e) => { console.log(e.message); process.exit(1
   }
   {
     version = ''; const p = await open({ sw: true }); await p.waitForFunction(() => navigator.serviceWorker.controller); await p.evaluate(() => { window.before = 1; });
-    version = 'woordtrainer-v999'; await p.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
+    version = 'woordtrainer-v999'; await p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); }); /* coming back to the open page looks for a new version */
     ok(await p.waitForFunction(() => !window.before).then(() => true, () => false), 'update on the welcome screen: the new version shows at once'); await p.waitForTimeout(800);
     await p.evaluate(() => { window.before = 1; }); await p.waitForTimeout(1500); ok(await p.evaluate(() => window.before === 1), 'and the page does not reload again'); await p.context().close(); version = '';
   }
