@@ -324,7 +324,14 @@
   .fold[aria-expanded="true"] { box-shadow: 0 0 0 3px var(--hl), 0 5px 0 rgba(var(--ink-rgb),0.22); }
   .fold[aria-expanded="true"] .fa { transform: rotate(225deg); margin-top: 6px; }
   .folds .grid { padding-bottom: 8px; }
-  #tpFind { width: 100%; box-sizing: border-box; }
+  #tpFind, #dfQ { width: 100%; box-sizing: border-box; }
+  .dfind { position: relative; }
+  #dfQ { padding-inline-end: 48px; }
+  #dfClear { position: absolute; inset-inline-end: 4px; top: 50%; width: 40px; height: 40px; margin-top: -20px; border: 0; background: none; color: var(--ink); font-size: 1.1rem; cursor: pointer; }
+  .dfadd { flex: none; min-height: 40px; max-width: 8.5rem; border: 0; border-radius: 12px; padding: 6px 12px; background: var(--ink); color: var(--yellow); font: inherit; font-weight: 800; font-size: 0.85rem; cursor: pointer; }
+  .dfadd[aria-pressed="true"] { background: var(--yellow); color: var(--ink); }
+  .dfnone { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+  .dfnone p { margin: 0; }
   .pill { background: var(--accent); color: var(--yellow); }
   #btnLang { background: var(--ink); color: var(--yellow); font-weight: 800; box-shadow: 0 4px 0 rgba(var(--ink-rgb),0.3); }
   .lang:focus-visible, .tile:focus-visible, .back:focus-visible, #btnLang:focus-visible { outline: 3px solid var(--hl); outline-offset: 2px; }
@@ -855,6 +862,12 @@
         <small id="goalNext"></small>
       </div>
     </div>
+    <p class="label">Dictionary</p>
+    <div class="dfind">
+      <input type="text" id="dfQ" placeholder="A word or its translation" aria-label="Search a word" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search">
+      <button type="button" id="dfClear" aria-label="Clear" hidden>✕</button>
+    </div>
+    <div class="wrows" id="dfRows" aria-live="polite" hidden></div>
     <button type="button" class="setbtn refnote" id="refNote" hidden><span>👥 A friend invited you!</span><small>Sign in so your cards count for them</small></button>
     <button type="button" class="setbtn testbtn" id="btnTest"><span>🧭 Find my level</span><small id="testSmall">2-minute test</small></button>
     <button type="button" class="setbtn" id="btnReport"><span>📊 Your report</span><small id="repSmall"></small></button>
@@ -2774,7 +2787,10 @@
     renderTalks();
     function stat(list) { var d = 0; list.forEach(function (w) { if (st[w.id] && st[w.id].s === 'done') d++; }); return d; }
     function go(lv, tp) { openModePick(function () { S.lvl = lv; S.tp = tp; save(); showStudy(); }); }
-    renderMy(all, stat, go);
+    myTiles = function () { renderMy(words(), stat, go); };
+    myTiles();
+    if (DF.pair !== S.target + '>' + S.native) { DF.pair = S.target + '>' + S.native; $('dfQ').value = ''; }
+    renderFind();
     var L = $('lvlList'); L.textContent = '';
     L.appendChild(tile('All words', all.length + ' words · ' + stat(all) + ' learned', stat(all), all.length, 'all', function () { go(ALL, ALL); }));
     LV.forEach(function (lv) {
@@ -2833,6 +2849,141 @@
     box.appendChild(b); box.appendChild(g);
     if (openFold === key) open();
   }
+  /* ---------- dictionary in the menu: a word of either language, its translation, one tap to practise it more ---------- */
+  var myTiles = null, DF = { pair: '', key: '', idx: [], n: 8 };
+  /* the same for "Café" and "cafe", "п'ять" and "пять", Arabic with and without vowel marks */
+  function foldText(s) {
+    return norm(String(s).replace(/([\u0400-\u04FF])['’ʼ`](?=[\u0400-\u04FF])/g, '$1').replace(/\u0640/g, '')).normalize('NFD').replace(/\p{M}/gu, '').replace(/[łøđßæœıðþ]/g, function (c) { return TR[c]; });
+  }
+  /* the text as it is, without a note in brackets, and without the article or "to" */
+  function foldForms(s, code) {
+    var lg = byCode(code), art = code === 'en' || code === 'us' ? /^(to|the|a|an) / : lg && lg.art, out = [];
+    [s, String(s).replace(/\s*\([^)]*\)/g, '')].forEach(function (x) {
+      [x, art ? norm(x).replace(art, '') : x].forEach(function (y) { var f = foldText(y); if (f && out.indexOf(f) < 0) out.push(f); });
+    });
+    return out;
+  }
+  function findIndex() {
+    var key = S.target + '>' + S.native + '#' + WV;
+    if (DF.key === key) return DF.idx;
+    DF.idx = words().map(function (w) {
+      var f = [];
+      function add(s, code, late) { if (s) foldForms(s, code).forEach(function (x) { f.push([x, late]); }); }
+      add(w.w, S.target, 0); add(w.alt, S.target, 0); add(w.ro, '', 0);
+      if (w.ro) f.push([foldText(w.ro).replace(/ /g, ''), 0]); /* pinyin is often typed without spaces */
+      w.gl.forEach(function (g, i) { add(g, S.native, Math.min(i, 5) / 10); }); /* the main meaning goes before the rare ones */
+      return { w: w, f: f };
+    });
+    DF.key = key;
+    return DF.idx;
+  }
+  function findWords(raw) {
+    var hits = [], idx = findIndex(), qs = foldForms(raw, S.target);
+    foldForms(raw, S.native).forEach(function (q) { if (qs.indexOf(q) < 0) qs.push(q); });
+    if (!qs.length) return { list: [] };
+    var cjk = /[\u3400-\u9FFF]/.test(raw);
+    function score(f, q) {
+      if (f === q) return 0;
+      if ((' ' + f + ' ').indexOf(' ' + q + ' ') >= 0) return 1;
+      if (f.indexOf(q) === 0) return 2;
+      if (f.indexOf(' ' + q) >= 0) return 3;
+      return (q.length > 2 || cjk) && f.indexOf(q) >= 0 ? 4 : 9;
+    }
+    idx.forEach(function (e) {
+      var best = 9, len = 0;
+      e.f.forEach(function (f) { qs.forEach(function (q) { var x = score(f[0], q); if (x < 9 && x + f[1] < best) { best = x + f[1]; len = f[0].length; } }); });
+      if (best < 9) hits.push({ w: e.w, s: best, n: len });
+    });
+    function order(a, b) { return a.s - b.s || a.n - b.n; }
+    hits.sort(order);
+    /* another form of a word of the course: "ging" finds "gaan" */
+    if (!hits.length || hits[0].s >= 1) {
+      buildDict();
+      var fm = lookup(raw);
+      if (fm && fm.rec) { hits = hits.filter(function (h) { return h.w !== fm.rec; }); hits.unshift({ w: fm.rec }); }
+      else if (fm && !fm.w) hits.unshift({ w: { w: raw, gl: [fm.g], extra: true } });
+    }
+    if (hits.length) return { list: hits.map(function (h) { return h.w; }), exact: !(hits[0].s >= 2) };
+    /* a typing mistake */
+    idx.forEach(function (e) {
+      var best = 9;
+      e.f.forEach(function (f) { qs.forEach(function (q) { var t = q.length < 4 ? 0 : q.length < 7 ? 1 : 2; if (Math.abs(f[0].length - q.length) <= t) { var d = lev(f[0], q); if (d <= t && d < best) best = d; } }); });
+      if (best < 9) hits.push({ w: e.w, s: best, n: 0 });
+    });
+    hits.sort(order);
+    return { list: hits.slice(0, 5).map(function (h) { return h.w; }), near: true };
+  }
+  function renderFind() {
+    var raw = $('dfQ').value.trim(), box = $('dfRows'); box.textContent = '';
+    $('dfClear').hidden = !$('dfQ').value;
+    box.hidden = !foldText(raw);
+    if (box.hidden) return;
+    var r = findWords(raw);
+    function none() {
+      var no = document.createElement('div'), t = document.createElement('p'), add = document.createElement('button');
+      no.className = 'wrow dfnone';
+      t.textContent = 'This word is not in the app yet. You can add it with your own translation.';
+      add.type = 'button'; add.className = 'dfadd'; add.textContent = '➕ Add';
+      add.addEventListener('click', function () {
+        var cyr = /[\u0400-\u04FF]/, nat = cyr.test(raw) && !cyr.test(byCode(S.target).own); /* typed in the native language */
+        showAdd(); $('awWord').value = nat ? '' : raw; $('awTr').value = nat ? raw : ''; $(nat ? 'awWord' : 'awTr').focus();
+      });
+      no.appendChild(t); no.appendChild(add); box.appendChild(no);
+    }
+    if (r.near) {
+      none();
+      if (r.list.length) { var h = document.createElement('p'); h.className = 'sub2'; h.textContent = 'Did you mean:'; box.appendChild(h); }
+    }
+    r.list.slice(0, DF.n).forEach(function (w) { box.appendChild(findRow(w)); });
+    if (r.list.length > DF.n) {
+      var m = document.createElement('button'); m.type = 'button'; m.className = 'ghost'; m.textContent = 'Show more';
+      m.addEventListener('click', function () { DF.n += 20; renderFind(); });
+      box.appendChild(m);
+    }
+    if (!r.near && !r.exact && foldText(raw).length > 2) none(); /* only longer words that contain the typed letters */
+  }
+  function findRow(w) {
+    var row = document.createElement('div'), top = document.createElement('div'), tx = document.createElement('div'), b = document.createElement('b'), t = document.createElement('span'), lg = byCode(S.target);
+    row.className = 'wrow'; top.className = 'wtop'; tx.className = 'wtxt';
+    b.textContent = w.w; b.setAttribute('translate', 'no'); b.setAttribute('lang', S.target); if (lg.rtl) b.setAttribute('dir', 'rtl');
+    t.textContent = w.gl.join('; ') + (w.ro ? '  ·  ' + w.ro : '') + (w.alt ? '  ·  US: ' + w.alt : ''); t.setAttribute('translate', 'no');
+    tx.appendChild(b); tx.appendChild(t);
+    var sd = document.createElement('button'); sd.type = 'button'; sd.className = 'wib'; sd.textContent = '🔊'; sd.setAttribute('aria-label', 'Listen');
+    sd.addEventListener('click', function () { if (w.mine || w.extra) speak(sayText(w), lg.tts, 0.9); else playWord(S.target, sayText(w), lg.tts, 0.9); });
+    var ad = document.createElement('button'), undo = null; ad.type = 'button'; ad.className = 'dfadd';
+    function view() { var on = !w.extra && !!(S.star[S.target] || {})[w.id]; ad.textContent = on ? 'Added ✓' : '➕ Add'; ad.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    ad.addEventListener('click', function () {
+      if (w.extra) { /* known only from the sentences: it becomes the person's own word */
+        var id = Date.now().toString(36);
+        (S.mine[S.target] = S.mine[S.target] || []).push({ id: id, w: w.w.slice(0, 80), tr: w.gl.join(', ').slice(0, 160) });
+        bumpWords();
+        w = words().filter(function (x) { return x.mid === id; })[0];
+      }
+      var m = S.star[S.target] = S.star[S.target] || {}, pr = P(), old = pr.st[w.id];
+      if (m[w.id]) {
+        delete m[w.id];
+        if (undo && old === undo.now) pr.st[w.id] = stamp(undo.was, old);
+        undo = null;
+      } else {
+        m[w.id] = 1;
+        /* a learned word would never be asked again: it goes back into repetition, like with "Repeat this word" */
+        if (old && old.s === 'done') { pr.st[w.id] = stamp(schedule(pr, 0), old); undo = { was: old, now: pr.st[w.id] }; }
+        toast('Added to “⭐ Marked words” for extra practice');
+      }
+      save(); view(); myTiles();
+    });
+    view();
+    top.appendChild(tx); top.appendChild(sd); top.appendChild(ad); row.appendChild(top);
+    return row;
+  }
+  $('dfQ').addEventListener('focus', function () {
+    var f = this.parentNode; loadEx(S.target);
+    /* the keyboard covers the lower half of a phone: the field goes to the top, so that the translation is seen */
+    if ('ontouchstart' in window) setTimeout(function () { if (document.activeElement === $('dfQ')) window.scrollBy(0, f.getBoundingClientRect().top - 12); }, 350);
+  });
+  $('dfQ').addEventListener('input', function () { DF.n = 8; renderFind(); });
+  $('dfQ').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) this.blur(); }); /* hides the keyboard */
+  $('dfClear').addEventListener('click', function () { $('dfQ').value = ''; renderFind(); $('dfQ').focus(); });
   /* ---------- my words, word list, groups, marked words ---------- */
   function renderMy(all, stat, go) {
     var M = $('myList'); M.textContent = '';
