@@ -1227,6 +1227,7 @@
     <footer class="foot">
       <div class="line">
         <span>A missed word starts at 0% and comes back after 5–7, 10–12 and 20 cards (20%, 40%, 60%), then after 1, 2–3 and 4 days (75%, 90%, 100%).</span>
+        <span>A word you know the first time gets 90% and comes back the next day. Right again: 100%.</span>
       </div>
       <div class="line">
         <label><input type="checkbox" id="auto"> Read the word aloud automatically</label>
@@ -1315,7 +1316,8 @@
   ];
   var LV = ['A0', 'A1', 'A2', 'B1', 'B2', 'C1'];
   var LVNAME = { A0: 'Survival', A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper-intermediate', C1: 'Advanced' };
-  /* Spaced repetition. A missed word starts at 0% and climbs: 20%, 40%, 60% after a few cards, then 75%, 90%, 100% after days. */
+  /* Spaced repetition. A missed word starts at 0% and climbs: 20%, 40%, 60% after a few cards, then 75%, 90%, 100% after days.
+     A word known the first time may be a lucky guess: it starts at 90% and is asked once more the next day. */
   var PCT = [0, 20, 40, 60, 75, 90];
   var DAY = 86400000;
   function rnd(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
@@ -1329,6 +1331,8 @@
     if (k === 5) return { s: 'learn', lv: 5, at: Date.now() + 4 * DAY };
     return { s: 'done' };
   }
+  /* from 4 in the morning of the next day, so that it is there whatever the hour, and an evening does not run into it */
+  function checkTomorrow() { var d = new Date(); return { s: 'learn', lv: 5, at: new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 4).getTime() }; }
   /* m = when the word was last answered (seconds), used only to join progress from several devices.
      Always later than the previous answer to that word, so a phone with a slow clock is not ignored. */
   function stamp(e, old) { e.m = Math.max(Math.floor(Date.now() / 1000), ((old && +old.m) || 0) + 1); return e; }
@@ -2375,20 +2379,19 @@
      This runs before the sync that starts on leaving, so the answer goes with it. */
   document.addEventListener('visibilitychange', function () { if (document.hidden && late) { finishNow(); hush(); } });
 
-  /* "Repeat this word": a word known the first time counts as learned and never comes back. The button on its answer screen
+  /* "Repeat this word": a word known the first time is only asked once more, the next day. The button on its answer screen
      puts it into repetition from the start, like a missed word; a second tap takes that back. */
   var knew = null;
   function againBtn() {
     $('btnAgain').hidden = !knew;
-    $('btnAgain').textContent = knew && knew.on ? '✖️ Don\'t repeat' : '🔁 Repeat this word';
+    $('btnAgain').textContent = knew && knew.on ? '✖️ Cancel' : '🔁 Repeat this word';
   }
   $('btnAgain').addEventListener('click', function () {
     /* the progress may have been reset or replaced by another device's while this screen was open */
     if (!knew || !answered || !cur || cur.id !== knew.id) return;
     var pr = P(), old = pr.st[knew.id];
     knew.on = !knew.on;
-    pr.st[knew.id] = stamp(knew.on ? schedule(pr, 0) : { s: 'done' }, old);
-    track(function (d) { d.l = Math.max(0, (d.l || 0) + (knew.on ? -1 : 1)); });
+    pr.st[knew.id] = stamp(knew.on ? schedule(pr, 0) : checkTomorrow(), old);
     save();
     renderStats();
     $('fbNext').textContent = knew.on ? whenText(pr.st[knew.id], pr) : knew.msg;
@@ -2403,9 +2406,12 @@
     if (result === 'no') {
       pr.st[id] = schedule(pr, 0);
       msg = 'Progress 0%. ' + whenText(pr.st[id], pr);
-    } else if (!s || s.s === 'done') {
+    } else if (!s) {
+      pr.st[id] = checkTomorrow();
+      msg = 'Knew it first time (90%). We will check it again tomorrow.';
+    } else if (s.s === 'done') {
       pr.st[id] = { s: 'done' };
-      msg = 'Knew it first time. Learned (100%).';
+      msg = 'Learned (100%).';
     } else {
       var ns = stage(s) + 1;
       pr.st[id] = schedule(pr, ns);
