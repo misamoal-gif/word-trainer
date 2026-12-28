@@ -23,11 +23,11 @@ const tests = {
     const B = await dev(st, synced), A = await dev(st, synced); await B.open(); await A.open();
     await A.answer(4); await A.pushed(); const learned = Object.keys(await A.prog()); eq(learned.length, 9, 'A words');
     await B.answer(1, true); await B.pushed();
-    const wrong = Object.entries(await B.prog()).filter((e) => e[1].s === 'learn').map((e) => e[0]);
+    const wrong = Object.entries(await B.prog()).filter((e) => e[1].lv === 0).map((e) => e[0]);
     eq(wrong.length, 1, "B's answer on B"); const all = [...new Set(learned.concat(wrong))].sort();
     eq(Object.keys(await cw()).sort(), all, 'cloud: all 4 words of A and the answer of B');
-    eq((await cw())[wrong[0]].s, 'learn', "B's answer in the cloud");
-    eq(Object.keys(await B.prog()).sort(), all, 'B'); await A.open(); eq(Object.keys(await A.prog()).sort(), all, 'A after reopening'); eq((await A.prog())[wrong[0]].s, 'learn', "B's answer on A");
+    eq((await cw())[wrong[0]].lv, 0, "B's answer in the cloud");
+    eq(Object.keys(await B.prog()).sort(), all, 'B'); await A.open(); eq(Object.keys(await A.prog()).sort(), all, 'A after reopening'); eq((await A.prog())[wrong[0]].lv, 0, "B's answer on A");
   },
   'AUDIT, another word: A learns 4 words, B with old data learns a word A has not seen': async ({ cloud, dev, cw }) => {
     const st = state(words('x', 5)); await cloud.set('U1', { s: JSON.stringify(st), t: T, v: 1 });
@@ -38,7 +38,7 @@ const tests = {
   'An answer tapped just before leaving the app is saved and reaches the other phone': async ({ cloud, dev, cw }) => {
     const st = state(words('x', 5)); await cloud.set('U1', { s: JSON.stringify(st), t: T, v: 1 }); const A = await dev(st, synced), B = await dev(st, synced); await A.open(); await B.open();
     await A.answer(1); await A.click('#btnNext'); await wait(150); await A.click('#opts button:not([data-right])'); await A.visible(false);
-    const wrong = (o) => Object.values(o).filter((e) => e.s === 'learn').length; eq([wrong(await A.prog()), wrong(await cw())], [1, 1], 'wrong answer on the phone and in the cloud');
+    const wrong = (o) => Object.values(o).filter((e) => e.lv === 0).length; eq([wrong(await A.prog()), wrong(await cw())], [1, 1], 'wrong answer on the phone and in the cloud');
     await A.open(); await B.open(); eq([wrong(await A.prog()), wrong(await B.prog()), Object.values((await A.st()).days)[0].c], [1, 1, 2], 'after reopening: A, B, cards today');
   },
   'Different words on two offline phones are all kept': async ({ cloud, dev, cw }) => {
