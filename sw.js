@@ -5,6 +5,7 @@
    со старым именем файла. */
 const CACHE = 'woordtrainer-v72';
 const PICS = 'wt-pic-1';
+const REMINDER = 'wt-reminder'; /* written by index.html: what to say on each day */
 const ASSETS = [
   './',
   'index.html',
@@ -55,6 +56,24 @@ self.addEventListener('activate', (event) => {
       .then((keys) => Promise.all(keys.filter((k) => isOurs(k) && k !== CACHE && k !== PICS).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
+});
+
+/* Reminder of the site installed on the home screen: the browser wakes this up now and then, at a time of its own choice.
+   At most one notification a day, none at night, and none on a day the page left out (the goal is already reached). */
+async function remind() {
+  const now = new Date(), two = (n) => ('0' + n).slice(-2), day = now.getFullYear() + '-' + two(now.getMonth() + 1) + '-' + two(now.getDate());
+  if (now.getHours() < 9 || now.getHours() > 21 || !(await caches.has(REMINDER))) return;
+  const cache = await caches.open(REMINDER), plan = await cache.match('plan'), shown = await cache.match('shown');
+  const text = plan && (await plan.json())[day];
+  if (!text || (shown && (await shown.text()) === day)) return;
+  if ((await self.clients.matchAll({ type: 'window' })).some((c) => c.visibilityState === 'visible')) return;
+  await self.registration.showNotification(text.title, { body: text.body, tag: 'words', icon: 'icons/icon-192.png' });
+  await cache.put('shown', new Response(day));
+}
+self.addEventListener('periodicsync', (event) => { if (event.tag === 'words') event.waitUntil(remind()); });
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({ type: 'window' }).then((all) => (all.length ? all[0].focus() : self.clients.openWindow('./'))));
 });
 
 self.addEventListener('fetch', (event) => {

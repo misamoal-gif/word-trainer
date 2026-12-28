@@ -753,11 +753,14 @@
     <p class="label">Sound</p>
     <div class="setrow">
       <button type="button" class="setbtn" id="setTour"><span>How to use the app</span><small>Show me around</small></button>
-      <button type="button" class="setbtn" id="setRem"><span>Daily reminder</span><small>Add to calendar</small></button>
+      <button type="button" class="setbtn" id="setRem"><span>Daily reminder</span><small id="setRemV">Add to calendar</small></button>
       <div class="remrow" id="remRow" hidden>
         <label for="remTime">Time</label>
         <input type="time" id="remTime" value="19:00">
         <button type="button" class="primary" id="remGo">Add to my calendar</button>
+        <button type="button" class="primary" id="remOn" hidden>Turn on notifications</button>
+        <button type="button" class="ghost" id="remOff" hidden>Turn off notifications</button>
+        <p class="vtip" id="remMsg" hidden></p>
       </div>
       <div class="remrow" id="voiceRow">
         <label for="voiceSel">Voice</label>
@@ -3232,6 +3235,64 @@
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
     toast('📅 Open the file to add the daily reminder');
   });
+
+  /* What the reminder says on each of the next days, as [{at, title, body}]. Used by the phone app (app/src/native.js) and
+     below. It counts the words of the current language that wait at that moment, if nothing is studied until then.
+     Today is left out once the daily goal is reached, or when something was studied and no word waits. */
+  function remPlan(hour, minute) {
+    var out = [], now = new Date(), st = (S.prog[S.target] || {}).st || {}, d = S.days[dayKey()] || {};
+    if (!S.native || !S.target) return out;
+    for (var i = 0; i < 30; i++) {
+      var at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, hour, minute), n = 0;
+      if (at <= now) continue;
+      Object.keys(st).forEach(function (id) { var x = st[id]; if (x && x.s === 'learn' && (!x.at || x.at <= at.getTime())) n++; });
+      if (!i && (d.g || (!n && todayCards()))) continue;
+      out.push({ at: at, title: trCore('Time for your words 🔥'), body: trCore(n ? 'Words to review: ' + n : '5 minutes are enough to keep your streak.') });
+    }
+    return out;
+  }
+  window.WTREM = { plan: remPlan };
+
+  /* Site only. A closed site can show a notification without a server only in Chrome and similar browsers, when the site is
+     installed on the home screen, and at a time that the browser picks (periodicsync in sw.js). Elsewhere: the calendar. */
+  (function () {
+    if (window.WTNATIVE || !('serviceWorker' in navigator) || !window.PeriodicSyncManager || !window.Notification || !window.caches || !navigator.permissions) return;
+    var FLAG = 'wt-site-reminder';
+    function on() { try { return localStorage.getItem(FLAG) === '1' && Notification.permission === 'granted'; } catch (e) { return false; } }
+    function view(msg) {
+      $('setRemV').textContent = on() ? 'On' : 'Add to calendar';
+      $('remOn').hidden = on(); $('remOff').hidden = !on();
+      $('remMsg').hidden = false;
+      $('remMsg').textContent = msg || 'Once a day the browser shows how many words are waiting. The browser picks the time; for an exact time use the calendar.';
+    }
+    function write() {
+      var days = {};
+      remPlan(23, 59).forEach(function (r) { days[dayKey(r.at)] = { title: r.title, body: r.body }; });
+      return caches.open('wt-reminder').then(function (c) { return c.put('plan', new Response(JSON.stringify(days))); });
+    }
+    function turnOff() {
+      try { localStorage.removeItem(FLAG); } catch (e) {}
+      return navigator.serviceWorker.ready.then(function (r) { return r.periodicSync.unregister('words'); }).then(function () { return caches.delete('wt-reminder'); });
+    }
+    function failed() { view('Something went wrong. Try again.'); }
+    navigator.permissions.query({ name: 'periodic-background-sync' }).then(function (p) {
+      if (p.state !== 'granted') {
+        if (/Android/.test(navigator.userAgent)) { $('remMsg').hidden = false; $('remMsg').textContent = 'To get notifications, add this site to the home screen in the browser menu and open it from there.'; }
+        return;
+      }
+      if (!localStorage.getItem(KEY) && localStorage.getItem(FLAG)) turnOff().catch(function () {}); /* "Start from scratch" */
+      view();
+      $('remOn').addEventListener('click', function () {
+        Notification.requestPermission().then(function (a) {
+          if (a !== 'granted') { view('Notifications are blocked. Allow them for this site in the browser settings.'); return; }
+          return navigator.serviceWorker.ready.then(function (r) { return r.periodicSync.register('words', { minInterval: DAY / 2 }); }).then(write)
+            .then(function () { localStorage.setItem(FLAG, '1'); view(); });
+        }).catch(failed);
+      });
+      $('remOff').addEventListener('click', function () { turnOff().then(function () { view(); }).catch(failed); });
+      document.addEventListener('visibilitychange', function () { if (document.hidden && on()) write().catch(function () {}); });
+    }).catch(function () {}); /* a browser that does not know this permission: the calendar stays */
+  })();
 
   /* ---------- report ---------- */
   function showReport() {
