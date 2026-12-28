@@ -25,12 +25,12 @@ process.on('unhandledRejection', (e) => { console.log(e.message); process.exit(1
   let p = await open('ru', 'nl');
   await p.click('#lvlList .tile'); await p.click('#modePick .mpopt'); await p.waitForSelector('#study:not([hidden])'); await p.waitForTimeout(400);
   ok(!/Сбросить прогресс/.test(await p.innerText('body')) && !await p.$('#study #btnReset'), 'no reset button on the study screen');
-  await p.click('#btnSet'); ok(await p.isVisible('#btnReset') && /Сбросить прогресс[\s\S]*Нидерландский/.test(await p.innerText('#btnReset')), 'Settings: the button names the language');
+  await p.click('#btnSet'); await p.click('#setOver'); ok(await p.isVisible('#btnReset') && /Сбросить прогресс[\s\S]*Нидерландский/.test(await p.innerText('#btnReset')), 'Settings: the button names the language');
   await p.click('#btnReset'); let t = await p.innerText('#resetBox'); await shot(p, 'reset-ru');
   ok(/Нидерландский\?/.test(t) && /0%/.test(t) && /останутся/.test(t) && !/аккаунт/.test(t) && !/[A-Za-z]/.test(t), 'the question explains, without an account line: ' + t.replace(/\n+/g, ' | '));
   await p.click('#btnResetNo'); ok(!await p.isVisible('#resetBox') && Object.keys((await p.S()).prog.nl.st).length === 2, 'Cancel erases nothing');
   await p.click('#btnReset'); await p.click('#wipeBtn'); await shot(p, 'wipe-ru'); ok(!await p.isVisible('#resetBox') && await p.isVisible('#wipeBox'), 'only one question at a time');
-  await p.click('#backSet'); await p.click('#btnSet'); ok(!await p.isVisible('#wipeBox') && !await p.isVisible('#resetBox'), 'a question left open is closed when coming back');
+  await p.click('#backSet'); await p.click('#btnSet'); await p.click('#setOver'); ok(!await p.isVisible('#wipeBox') && !await p.isVisible('#resetBox'), 'a question left open is closed when coming back');
   await p.click('#btnReset'); await p.click('#btnResetYes'); let s = await p.S();
   ok(!Object.keys(s.prog.nl.st).length && s.prog.nl.r > 0, 'this language is erased');
   ok(Object.keys(s.prog.de.st).length === 1 && s.days[day].c === 5 && s.mine.nl.length === 1 && s.star.nl.length === 1 && s.placed.nl === 'A1', 'the other language, days, own words and marks stay');
@@ -38,12 +38,12 @@ process.on('unhandledRejection', (e) => { console.log(e.message); process.exit(1
   await p.click('#backSet'); ok(await p.isVisible('#menu'), 'Back opens the menu, not the card from before the reset'); ok(!p.err.length, 'no errors ' + p.err);
   await p.context().close();
 
-  p = await open('ru', 'nl', { uid: 'U1', own: 'U1', mt: 1, st: 1 }); await p.click('#btnSet'); await p.click('#btnReset');
+  p = await open('ru', 'nl', { uid: 'U1', own: 'U1', mt: 1, st: 1 }); await p.click('#btnSet'); await p.click('#setOver'); await p.click('#btnReset');
   ok(await p.isVisible('#resetAcc'), 'with an account: other devices are mentioned'); await shot(p, 'reset-ru-account');
   await p.click('#wipeBtn'); ok(await p.isVisible('#wipeAcc'), 'the same for Start from scratch'); await p.context().close();
 
   for (const l of ['en', 'uk', 'de', 'nl', 'es', 'fr', 'it', 'pt', 'pl', 'tr', 'hu', 'zh', 'ar', 'ru']) {
-    p = await open(l, l === 'en' ? 'nl' : 'en', { uid: 'U1', own: 'U1', mt: 1, st: 1 }); await p.click('#btnSet');
+    p = await open(l, l === 'en' ? 'nl' : 'en', { uid: 'U1', own: 'U1', mt: 1, st: 1 }); await p.click('#btnSet'); await p.click('#setOver');
     const en = l === 'en' ? null : await p.evaluate(() => [...document.querySelectorAll('#btnReset, #resetBox, #wipeBox')].length);
     await p.click('#btnReset'); const a = await p.innerText('#resetBox'), wide = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth); if (l === 'ar' || l === 'de') await shot(p, 'reset-' + l);
     await p.click('#wipeBtn'); const w = await p.innerText('#wipeBox');

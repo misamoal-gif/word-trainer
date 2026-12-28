@@ -93,7 +93,7 @@ const tests = {
     if (!got.length || got.some((s) => s >= 400)) throw new Error('recording: ' + JSON.stringify(got)); return p;
   },
   'voices: the phone\'s voices, without internet first; chosen voice is used': async () => {
-    const p = await open(READY); await p.tap1('#btnStart'); await p.tap1('#btnSet');
+    const p = await open(READY); await p.tap1('#btnStart'); await p.tap1('#btnSet'); await p.tap1('#setSound');
     eq(await p.evaluate(() => [...document.querySelectorAll('#voiceSel option')].slice(1).map((o) => o.value)), ['Google TFB', 'Google DMA (internet)'], 'voices');
     await p.tap1('#voiceTest'); let c = await p.calls('TextToSpeech.speak'); eq([c.length, c[0].voice, c[0].lang], [1, 1, 'nl-NL'], 'best voice');
     await p.selectOption('#voiceSel', 'Google DMA (internet)'); await wait(300); c = await p.calls('TextToSpeech.speak'); eq(c.at(-1).voice, 0, 'chosen voice'); return p;
