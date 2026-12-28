@@ -22,7 +22,7 @@ function fakePhone() {
   const methods = {
     TextToSpeech: { getSupportedVoices: () => ({ voices: [{ voiceURI: 'nl-nl-x-dma-network', name: 'Dutch', lang: 'nl-NL', localService: false }, { voiceURI: 'nl-nl-x-tfb-local', name: 'Dutch', lang: 'nl-NL', localService: true }] }), speak: () => { if (phone.speak) throw phone.speak; return {}; }, stop: () => ({}) },
     SpeechRecognition: { available: () => ({ available: true }), checkPermissions: () => ({ speechRecognition: 'prompt' }), requestPermissions: () => ({ speechRecognition: phone.mic }), start: () => { if (!phone.heard) throw { message: 'No match' }; return { matches: phone.heard }; }, stop: () => ({}) },
-    LocalNotifications: { checkPermissions: () => ({ display: 'prompt' }), requestPermissions: () => ({ display: phone.notify }), cancel: () => ({}), createChannel: () => ({}), schedule: (o) => ({ notifications: o.notifications }) },
+    LocalNotifications: { checkPermissions: () => ({ display: phone.allowed ? 'granted' : 'prompt' }), requestPermissions: () => ({ display: phone.notify }), cancel: () => ({}), createChannel: () => ({}), schedule: (o) => ({ notifications: o.notifications }) },
     Share: { share: () => ({}) }, App: { minimizeApp: () => ({}), addListener: 0, removeListener: 0 },
     GoogleSignIn: { signIn: () => { if (!phone.google) throw { message: 'canceled', code: 'CANCELED' }; return phone.google; } }
   };
@@ -108,8 +108,21 @@ const tests = {
     await p.evaluate(() => { window.phone.notify = 'denied'; }); await p.tap1('#remGo'); eq((await p.calls('LocalNotifications.schedule')).length, 0, 'scheduled without permission');
     eq(await p.evaluate(() => document.querySelector('#remMsg').hidden), false, 'explanation hidden');
     await p.evaluate(() => { window.phone.notify = 'granted'; document.querySelector('#remTime').value = '20:15'; }); await p.tap1('#remGo');
-    const n = (await p.calls('LocalNotifications.schedule'))[0].notifications[0]; eq([n.schedule.on, n.title, n.isExactNotification], [{ hour: 20, minute: 15 }, 'Час для слів 🔥', false], 'notification');
+    const n = (await p.calls('LocalNotifications.schedule'))[0].notifications, at = n.map((x) => new Date(x.schedule.at));
+    eq([n[0].title, n[0].body, n[0].isExactNotification, n.every((x) => x.id > 0 && x.id <= 30), n.length >= 29], ['Час для слів 🔥', 'Вистачить 5 хвилин, щоб не перервати серію.', false, true, true], 'notifications');
+    eq(at.every((d, i) => d.getHours() === 20 && d.getMinutes() === 15 && (!i || d.getDate() !== at[i - 1].getDate())), true, 'one a day at the chosen time');
     eq(await p.text('#setRemV'), 'Щодня о 20:15', 'label'); await p.tap1('#remOff'); eq(await p.text('#setRemV'), 'Вимк.', 'label off'); return p;
+  },
+  'daily reminder says how many words wait on each day, again each time the app is left': async () => {
+    const now = Date.now(), DAY = 864e5, st = { a: { s: 'learn', lv: 0, due: 5 }, b: { s: 'learn', lv: 3, at: now - 1000 }, c: { s: 'learn', lv: 4, at: now + 2.5 * DAY }, d: { s: 'done' } };
+    const p = await open({ ...READY, prog: { nl: { t: 9, st } } }); await p.tap1('#btnStart');
+    const leave = async () => { await p.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; }); await wait(300); };
+    await leave(); eq((await p.calls('LocalNotifications.schedule')).length, 0, 'scheduled although off');
+    await p.evaluate(() => localStorage.setItem('wt-app-reminder', '23:59')); await p.evaluate(() => { window.phone.notify = 'granted'; }); await leave();
+    eq((await p.calls('LocalNotifications.schedule')).length, 0, 'asked for permission on leaving');
+    await p.evaluate(() => { window.phone.allowed = true; }); await leave();
+    const n = (await p.calls('LocalNotifications.schedule')).at(-1).notifications, body = (d) => n.filter((x) => new Date(x.schedule.at) - now > d * DAY)[0].body;
+    eq([body(0), body(4)], ['Слів на повторення: 2', 'Слів на повторення: 3'], 'numbers'); return p;
   },
   'Back button goes one screen back and leaves from the menu': async () => {
     const p = await open(READY); await p.study(); await p.back1(); eq(await p.screen(), 'menu', 'from study');
@@ -156,7 +169,7 @@ const tests = {
     await p.evaluate(() => [...document.querySelectorAll('#natList .lang')].find((b) => /Русский/.test(b.textContent)).click()); await wait(500);
     eq(await p.screen(), 'pick', 'languages'); await shot('pick');
     const labels = await p.evaluate(() => [...document.querySelectorAll('#langList .lang')].map((b) => b.querySelector('.pack').textContent));
-    eq([labels.length, labels.filter((t) => t === '✓ На телефоне').length, labels.filter((t) => /^⬇ \d+ MB$/.test(t)).length], [13, 2, 11], 'labels ' + labels);
+    eq([labels.length, labels.filter((t) => t === '✓ На телефоне').length, labels.filter((t) => /^⬇ \d+ MB$/.test(t)).length], [14, 3, 11], 'labels ' + labels);
     eq(p.net.got, [], 'nothing downloaded yet');
     const pick = (n) => p.evaluate((q) => [...document.querySelectorAll('#langList .lang')].find((b) => b.textContent.includes(q)).click(), n);
     p.net.on = false; await pick('Nederlands'); await wait(500); eq(await p.evaluate(() => [document.querySelector('#packErr').hidden, document.querySelector('#packErr').textContent]), [false, 'Не удалось скачать. Проверь интернет и попробуй ещё раз.'], 'no internet'); await shot('pack-error');
