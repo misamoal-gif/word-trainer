@@ -80,7 +80,8 @@ await build({
   } }] : [])]
 });
 if (process.env.WT_SELFTEST) {
-  const samples = readdirSync(join(site, 'audio')).map((l) => [l, readdirSync(join(site, 'audio', l))[0].replace('.mp3', '')]);
+  /* the site also keeps the folders of earlier English voices, for old versions; the app has no use for them */
+  const samples = readdirSync(join(site, 'audio')).filter((l) => INSIDE_AUDIO.includes(l) || JSON.parse(packList)[l]).map((l) => [l, readdirSync(join(site, 'audio', l))[0].replace('.mp3', '')]);
   await build({ entryPoints: { selftest: join(app, 'src/selftest.js') }, outdir: www, bundle: true, format: 'iife', logLevel: 'warning',
     define: { PACKS_URL: JSON.stringify(packsUrl), SAMPLES: JSON.stringify(samples), LANGS: JSON.stringify(readdirSync(join(www, 'data')).map((f) => f.replace('.json', ''))) } });
   writeFileSync(join(www, 'index.html'), html.replace('<script src="native.js"></script>', '<script src="native.js"></script><script src="selftest.js"></script>'));
