@@ -40,7 +40,7 @@ process.on('unhandledRejection', (e) => { console.log(e.message); process.exit(1
     await p.evaluate((r) => document.querySelector(r ? '#opts .opt[data-right]' : '#opts .opt:not([data-right])').click(), right);
     await p.evaluate(LEAVE[how]); await p.waitForTimeout(1200);
     const s = await saved(p), st = s.prog.nl.st, day = Object.values(s.days)[0] || {};
-    ok(Object.keys(st).join() === w && st[w].s === (right ? 'done' : 'learn') && day.c === 1 && !p.err.length, (right ? 'right' : 'wrong') + ' answer, then ' + how + ': counted once, for its own word ' + p.err.join('; '));
+    ok(Object.keys(st).join() === w && st[w].lv === (right ? 5 : 0) && day.c === 1 && !p.err.length, (right ? 'right' : 'wrong') + ' answer, then ' + how + ': counted once, for its own word ' + p.err.join('; '));
     await p.context().close();
   }
   {
