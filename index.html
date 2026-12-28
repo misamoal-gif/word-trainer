@@ -132,7 +132,8 @@
   .nums div { flex: 1; min-width: 0; background: var(--s4); border-radius: 16px; padding: 12px; }
   .nums b { display: block; font: 800 1.75rem/1 var(--display); }
   .nums span { font-size: 0.8125rem; opacity: 0.9; }
-  .start { position: relative; z-index: 1; font: 800 1.25rem/1 var(--display); color: var(--yellow); background: var(--ink); border: 0; border-radius: 18px; min-height: 64px; cursor: pointer; margin-top: auto; box-shadow: 0 10px 0 rgba(var(--ink-rgb),0.35); animation: pulse 2.2s ease-in-out infinite; }
+  .start { position: sticky; bottom: 24px; z-index: 2; font: 800 1.25rem/1 var(--display); color: var(--yellow); background: var(--ink); border: 0; border-radius: 18px; min-height: 64px; cursor: pointer; margin-top: auto; box-shadow: 0 10px 0 rgba(var(--ink-rgb),0.35); animation: pulse 2.2s ease-in-out infinite; }
+  @media (max-height: 700px) { .nums { display: none; } .deck { height: 180px; } .cardb { height: 145px; } .cardb.c1 .pic { font-size: 3.25rem; } }
   .start:active { transform: translateY(4px); box-shadow: 0 6px 0 rgba(var(--ink-rgb),0.35); }
   .start:focus-visible { outline: 3px solid var(--hl); outline-offset: 3px; }
   @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
@@ -177,7 +178,8 @@
   .awform label { font-weight: 700; font-size: 0.875rem; margin-top: 4px; }
   .awform .primary { margin-top: 8px; }
   .ghost.danger { color: #CC2238; }
-  #goalList .mpopt { box-shadow: 0 5px 0 rgba(var(--ink-rgb),0.22); }
+  #ltIntro .q { margin-bottom: 16px; }
+  :is(#goalList, #ltIntro) .mpopt { box-shadow: 0 5px 0 rgba(var(--ink-rgb),0.22); }
   #goalList .mpi { font-family: var(--display); font-weight: 800; font-size: 1.5rem; }
   .limhero { text-align: center; }
   .limbig { font-size: 4rem; line-height: 1; margin: 8px 0; }
@@ -557,8 +559,8 @@
   button.primary.danger { background: #CC2238; color: #fff; }
   .tourmask { position: fixed; inset: 0; z-index: 30; background: transparent; }
   .tourhl { position: relative; z-index: 31 !important; box-shadow: 0 0 0 4px var(--yellow), 0 0 0 9999px rgba(15,8,35,0.62) !important; border-radius: 18px; }
-  .tourbox { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 32; width: min(480px, calc(100% - 32px)); box-sizing: border-box; background: var(--surface); color: var(--ink); border-radius: 22px; padding: 16px 18px; box-shadow: 0 18px 40px rgba(0,0,0,0.4); display: flex; flex-direction: column; gap: 8px; animation: popin 0.25s ease; }
-  .tourbox.top { bottom: auto; top: max(16px, env(safe-area-inset-top)); }
+  .tourbox { position: fixed; left: 0; right: 0; margin: 0 auto; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 32; width: min(480px, calc(100% - 32px)); box-sizing: border-box; background: var(--surface); color: var(--ink); border-radius: 22px; padding: 16px 18px; box-shadow: 0 18px 40px rgba(0,0,0,0.4); display: flex; flex-direction: column; gap: 8px; animation: popin 0.25s ease; }
+  .tourbox.up { bottom: auto; top: max(16px, env(safe-area-inset-top)); }
   .tourstep { margin: 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   .tourtxt { margin: 0 0 6px; font: 700 1.0625rem/1.4 var(--display); }
   .tourbox .ghost { flex: none; }
@@ -684,13 +686,6 @@
       <button type="button" class="start" id="btnStart">Start learning <span aria-hidden="true">→</span></button>
       <p class="tiny">5 minutes a day. Missed words come back until they stick.</p>
     </div>
-  </section>
-
-  <section class="pick" id="skinPick" hidden>
-    <h2 class="q" id="skinTitle">Pick your style</h2>
-    <p class="sub2" id="skinSub">You can change it any time in Settings.</p>
-    <div class="skins" id="skinList"></div>
-    <button type="button" class="primary go" id="skinGo">Continue →</button>
   </section>
 
   <section class="pick" id="goalPick" hidden>
@@ -876,6 +871,7 @@
         <small id="goalNext"></small>
       </div>
     </div>
+    <button type="button" class="primary go" id="btnGo"></button>
     <p class="label">Dictionary</p>
     <div class="dfind">
       <input type="text" id="dfQ" placeholder="A word or its translation" aria-label="Search a word" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search">
@@ -1011,8 +1007,15 @@
 
   <section class="study" id="ltest" hidden>
     <button type="button" class="back" id="backTest">← Menu</button>
-    <div class="lthead"><h2 class="q">Find my level</h2><button type="button" class="ltskipall" id="ltSkipAll">Skip test ⏭</button></div>
-    <div class="bar" aria-hidden="true"><span id="ltBar"></span></div>
+    <div id="ltIntro" hidden>
+      <h2 class="q">Have you learned this language before?</h2>
+      <div class="mplist">
+        <button type="button" class="mpopt" id="ltZero"><span class="mpi" aria-hidden="true">🌱</span><span><b>No, I am starting from zero</b><small>We begin with the simplest words right away</small></span></button>
+        <button type="button" class="mpopt" id="ltSome"><span class="mpi" aria-hidden="true">🧭</span><span><b>Yes, I know some words</b><small>25 short questions will find your level, about 2 minutes</small></span></button>
+      </div>
+    </div>
+    <div class="lthead" id="ltHead"><h2 class="q">Find my level</h2><button type="button" class="ltskipall" id="ltSkipAll">Skip test ⏭</button></div>
+    <div class="bar" id="ltBarBox" aria-hidden="true"><span id="ltBar"></span></div>
     <div class="card" id="ltCard">
       <p class="prompt" id="ltPrompt"></p>
       <p class="word" id="ltWord"></p>
@@ -1030,7 +1033,8 @@
       <p class="word" id="ltLevel"></p>
       <p class="sub" id="ltInfo" style="margin:0"></p>
       <div class="row">
-        <button type="button" class="primary" id="ltMenu">Go to menu</button>
+        <button type="button" class="primary" id="ltGo">Start learning</button>
+        <button type="button" class="ghost" id="ltMenu">Go to menu</button>
       </div>
     </div>
   </section>
@@ -1802,11 +1806,13 @@
     }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'aria-label'] });
   } catch (e) {}
   var uiCache = {};
+  var uiWant = '';
   function setUI(code) {
+    uiWant = code;
     if (!code || code === 'en') { uiCode = 'en'; UI = null; UIP = []; trTree(document.body); return; }
     if (uiCache[code]) { uiCode = code; UI = uiCache[code]; compileUI(UI); trTree(document.body); return; }
     fetch('i18n/' + code + '.json').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
-      uiCache[code] = j; if (S.native !== code) return; uiCode = code; UI = j; compileUI(j); trTree(document.body);
+      uiCache[code] = j; if (uiWant !== code) return; uiCode = code; UI = j; compileUI(j); trTree(document.body);
     }).catch(function () {});
   }
 
@@ -2553,14 +2559,17 @@
   });
 
   /* ---------- screens ---------- */
+  function setLabel(lv, tp) {
+    var tn = null;
+    TOPICS.forEach(function (t) { if (t[0] === tp) tn = S.native === 'ru' ? t[2] : t[1]; });
+    if (tp === 'star') tn = '⭐ Marked words';
+    if (tp === 'mine') tn = '✏️ My words';
+    if (tp.indexOf('g:') === 0) { var gg = grpOf(tp.slice(2)); tn = gg ? '📁 ' + gg.n : '📁'; }
+    return tn || (lv === ALL ? 'All words' : lv + ' · ' + LVNAME[lv]);
+  }
   function showStudy() {
     screen('study');
-    var tn = null;
-    TOPICS.forEach(function (t) { if (t[0] === S.tp) tn = S.native === 'ru' ? t[2] : t[1]; });
-    if (S.tp === 'star') tn = '⭐ Marked words';
-    if (S.tp === 'mine') tn = '✏️ My words';
-    if (S.tp.indexOf('g:') === 0) { var gg = grpOf(S.tp.slice(2)); tn = gg ? '📁 ' + gg.n : '📁'; }
-    $('setName').textContent = tn || (S.lvl === ALL ? 'All words' : S.lvl + ' · ' + LVNAME[S.lvl]);
+    $('setName').textContent = setLabel(S.lvl, S.tp);
     var lg = byCode(S.target), nat = natByCode(S.native);
     var n = document.createElement('small');
     n.textContent = ' ' + lg.own; n.setAttribute('translate', 'no');
@@ -2677,7 +2686,6 @@
     $('limPrem').hidden = trialUsed();
     refShow();
   }
-  function showSkinPick() { screen('skinPick'); skinGrid($('skinList')); }
   /* Settings are folded in groups, one of them open at a time; '' folds all of them */
   function openSet(id) {
     document.querySelectorAll('#setList > .fold').forEach(function (x) { x.setAttribute('aria-expanded', x.id === id ? 'true' : 'false'); $(x.id + 'In').hidden = x.id !== id; });
@@ -2737,11 +2745,11 @@
   function screen(id) {
     finishNow(); closePop(); partyOver();
     if (!$('menu').hidden) menuY = window.scrollY || 0;
-    ['welcome', 'skinPick', 'goalPick', 'limit', 'settings', 'natPick', 'pick', 'menu', 'report', 'ltest', 'talk', 'study', 'words', 'addw', 'ftext', 'league'].forEach(function (k) { $(k).hidden = k !== id; });
+    ['welcome', 'goalPick', 'limit', 'settings', 'natPick', 'pick', 'menu', 'report', 'ltest', 'talk', 'study', 'words', 'addw', 'ftext', 'league'].forEach(function (k) { $(k).hidden = k !== id; });
     if (id !== 'settings') lastScreen = id;
     document.querySelector('.top').hidden = id === 'welcome';
     $('btnLang').hidden = id !== 'study';
-    $('btnSet').hidden = id === 'welcome' || id === 'skinPick' || id === 'settings';
+    $('btnSet').hidden = id === 'welcome' || id === 'settings';
     if (id !== 'study') stopRec();
     if (id !== 'study' && id !== 'talk') hush();
     if (id !== 'study' && id !== 'talk' && recog) { try { recog.__off = true; recog.abort(); } catch (e) {} }
@@ -2750,13 +2758,20 @@
     if (id !== 'menu') $('statAsk').hidden = true;
     anEv('screen_view', { firebase_screen: id, firebase_screen_class: id });
   }
+  /* the language of the phone, if the app has it: the first screens are shown in it and it is first in the list */
+  function phoneLang() {
+    var l = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+    for (var i = 0; i < l.length; i++) { var c = String(l[i]).toLowerCase().split('-')[0]; if (natByCode(c)) return c; }
+    return '';
+  }
   function showNat() {
     screen('natPick');
     var list = $('natList');
     list.textContent = '';
-    NATIVES.forEach(function (n) {
+    var first = S.native || phoneLang();
+    NATIVES.slice().sort(function (a, b) { return (b.code === first) - (a.code === first); }).forEach(function (n) {
       var b = document.createElement('button');
-      b.type = 'button'; b.className = 'lang' + (S.native === n.code ? ' rec' : '');
+      b.type = 'button'; b.className = 'lang' + (first === n.code ? ' rec' : '');
       var left = document.createElement('span'); left.className = 'left';
       var fl = document.createElement('span'); fl.className = 'flag'; fl.setAttribute('aria-hidden', 'true'); fl.textContent = FLAG[n.code] || '';
       var names = document.createElement('span'); names.className = 'names';
@@ -2795,8 +2810,18 @@
     b.addEventListener('click', onClick);
     return b;
   }
+  /* the big button of the menu: goes on where the learner stopped; before the first card it opens the level of the learner */
+  function goOn() {
+    var pl = S.placed[S.target], fresh = !P().t && S.lvl === ALL && S.tp === ALL;
+    return { fresh: !P().t, lv: fresh ? (LV.indexOf(pl) >= 0 ? pl : LV[0]) : S.lvl, tp: S.tp };
+  }
+  var goalAsked = false;
   function showMenu() {
+    finishNow(); /* counts the card that was just answered */
+    /* the daily goal is asked after the first cards, when it is clear what a card is */
+    if (!S.flags.gpick && !goalAsked && todayCards() > 0) { goalAsked = true; showGoalPick(showMenu); return; }
     screen('menu');
+    var g = goOn(); $('btnGo').textContent = (g.fresh ? 'Start learning' : 'Continue learning') + ' · ' + setLabel(g.lv, g.tp);
     refBanner();
     applyFreeze();
     $('lgSmall').textContent = lgRank ? ('Your place: ' + lgRank[0] + ' of ' + lgRank[1]) : 'Who learns more this week?';
@@ -2814,9 +2839,9 @@
     var marks = [1, 5, 10, 25, 50, 75, 100], nx = marks.filter(function (m) { return m > pct; })[0];
     $('goalNext').textContent = pct === 0 ? 'Start any topic to take the first step.' : nx ? 'Next goal: ' + nx + '%' : 'You did it! 🎉';
     var pl = S.placed[S.target];
-    /* a new language opens the test by itself, but not after the daily limit: then the menu stays and the test comes another day */
-    if (!pl && P().t === 0 && !limitHit()) { S.placed[S.target] = 'offered'; save(); showTest(); return; }
-    if (!S.flags.tour && tourI < 0) { tourI = 0; setTimeout(tourShow, 400); }
+    /* a new language first asks if the learner starts from zero or takes the test, but not after the daily limit: then the menu stays and the question comes another day */
+    if (!pl && P().t === 0 && !limitHit()) { showIntro(); return; }
+    if (!S.flags.tour && tourI < 0) { tour = TOUR.filter(function (t) { return TOUR1.indexOf(t[0]) >= 0; }); tourI = 0; setTimeout(tourShow, 400); }
     else if (S.flags.tour && S.flags.stats === undefined) setTimeout(function () { if (!$('menu').hidden && tourI < 0 && S.flags.stats === undefined) $('statAsk').hidden = false; }, 1500);
     $('testSmall').textContent = pl && pl !== 'offered' && pl !== 'skipped' ? 'Your level: ' + pl + ' · test again' : '2-minute test';
     var stk = streak();
@@ -3250,10 +3275,11 @@
     ['btnSet', 'Settings ⚙️: colours, daily goal, reminder, sounds, languages and starting over.'],
     ['', 'Tap a card to start. Answer, listen 🔊 and speak 🎤. Missed words come back until you know them. Good luck!']
   ];
-  var tourI = -1, tourEl = null;
+  var TOUR1 = ['lvlList', 'tpList', 'btnSet']; /* the first time only these; the whole tour is in Settings */
+  var tour = TOUR, tourI = -1, tourEl = null;
   function tourShow() {
     if (tourEl) { tourEl.classList.remove('tourhl'); tourEl = null; }
-    var st = TOUR[tourI];
+    var st = tour[tourI];
     if (!st) { tourEnd(); return; }
     var el = st[0] ? $(st[0]) : null;
     var tall = false;
@@ -3262,23 +3288,26 @@
       tall = el.getBoundingClientRect().height > window.innerHeight * 0.4;
       try { if (tall) { el.scrollIntoView({ block: 'start' }); window.scrollBy(0, -110); } else el.scrollIntoView({ block: 'center' }); } catch (e) {}
     }
-    $('tourStep').textContent = (tourI + 1) + '/' + TOUR.length;
+    $('tourStep').textContent = (tourI + 1) + '/' + tour.length;
     $('tourTxt').textContent = st[1];
-    $('tourNext').textContent = tourI === TOUR.length - 1 ? 'Got it!' : 'Next';
-    $('tourSkip').hidden = tourI === TOUR.length - 1;
+    $('tourNext').textContent = tourI === tour.length - 1 ? 'Got it!' : 'Next';
+    $('tourSkip').hidden = tourI === tour.length - 1;
     var box = $('tourBox');
-    box.classList.remove('top');
-    if (el && !tall) { var r = el.getBoundingClientRect(); if (r.bottom > window.innerHeight * 0.55) box.classList.add('top'); }
+    box.classList.remove('up');
+    if (el && !tall) { var r = el.getBoundingClientRect(); if (r.bottom > window.innerHeight * 0.55) box.classList.add('up'); }
     $('tourMask').hidden = false; box.hidden = false;
     try { $('tourNext').focus({ preventScroll: true }); } catch (e) {}
   }
-  function tourStart() { screen('menu'); showMenu(); tourI = 0; setTimeout(tourShow, 350); }
+  function tourStart() {
+    if (!S.native || !S.target) { begin(); return; }
+    showMenu(); if ($('menu').hidden) return; /* the first questions are not answered yet */
+    tour = TOUR; tourI = 0; setTimeout(tourShow, 350);
+  }
   function tourEnd() {
     if (tourEl) { tourEl.classList.remove('tourhl'); tourEl = null; }
     $('tourMask').hidden = true; $('tourBox').hidden = true; tourI = -1;
     S.flags.tour = 1; save();
     try { window.scrollTo(0, 0); } catch (e) {}
-    if (S.flags.stats === undefined) setTimeout(function () { if (!$('menu').hidden && tourI < 0 && S.flags.stats === undefined) $('statAsk').hidden = false; }, 900);
   }
   $('tourNext').addEventListener('click', function () { tourI++; tourShow(); });
   $('tourSkip').addEventListener('click', tourEnd);
@@ -3286,11 +3315,21 @@
 
   /* ---------- level test ---------- */
   var LT = null;
+  function ltPart(intro) {
+    $('ltIntro').hidden = !intro;
+    ['ltHead', 'ltBarBox', 'ltCard'].forEach(function (k) { $(k).hidden = intro; });
+    $('ltDone').hidden = true;
+    $('backTest').textContent = intro ? '← Change language' : '← Menu';
+  }
+  /* a language without any progress: beginners go straight to the first words, the others to the test */
+  function showIntro() { LT = null; screen('ltest'); ltPart(true); }
+  function studyLevel(lv) { S.lvl = lv; S.tp = ALL; save(); showStudy(); }
   function showTest() {
     if (limitHit()) { showLimit(showTest); return; }
     screen('ltest');
+    if (!S.placed[S.target]) { S.placed[S.target] = 'offered'; save(); }
     LT = { n: 25, i: 0, lv: 0, run: 0, cap: LV.length - 1, st: {}, miss: {}, used: {}, known: [], ok: 0, busy: false };
-    $('ltCard').hidden = false; $('ltDone').hidden = true;
+    ltPart(false);
     ltNext();
   }
   var TYPE_FROM = 3; /* from B1 the learner has to write the word */
@@ -3381,8 +3420,12 @@
   });
   $('ltSkip').addEventListener('click', function () { if (LT && LT.q && !LT.busy) ltAnswer(LT.q, false); });
   $('ltMenu').addEventListener('click', showMenu);
+  $('ltGo').addEventListener('click', function () { studyLevel(LT.level); });
+  $('ltZero').addEventListener('click', function () { S.placed[S.target] = 'skipped'; studyLevel('A0'); });
+  $('ltSome').addEventListener('click', showTest);
   $('ltSkipAll').addEventListener('click', function () { if (!S.placed[S.target] || S.placed[S.target] === 'offered') S.placed[S.target] = 'skipped'; save(); LT = null; showMenu(); });
-  $('backTest').addEventListener('click', showMenu);
+  $('btnGo').addEventListener('click', function () { var g = goOn(); S.lvl = g.lv; S.tp = g.tp; save(); showStudy(); });
+  $('backTest').addEventListener('click', function () { if ($('ltIntro').hidden) showMenu(); else showPick(); });
   $('btnTest').addEventListener('click', showTest);
   $('exSay').addEventListener('click', function () { if (cur) { var e = exFor(cur); if (e) saySentence(e[0], 0.85, function () { say(0.9, ''); }); } });
   $('wipeBtn').addEventListener('click', function () { openErase('wipeBtn', 'wipeBox', 'wipeAcc'); });
@@ -3787,7 +3830,6 @@
 
   $('btnLang').addEventListener('click', function () { note(''); backToMenu(); });
   $('btnSet').addEventListener('click', function () { openSet(''); showSettings(); });
-  $('skinGo').addEventListener('click', function () { if (!S.skin) { S.skin = 'sunset'; save(); } begin(); });
   $('backSet').addEventListener('click', function () {
     if (lastScreen === 'study' && S.native && S.target) { screen('study'); }
     else if (lastScreen === 'natPick') showNat();
@@ -3811,7 +3853,7 @@
     $('setAuto').setAttribute('aria-pressed', S.auto ? 'true' : 'false'); $('setAutoV').textContent = S.auto ? 'On' : 'Off';
   });
   applySkin(S.skin); applyAnim();
-  if (S.native) setUI(S.native);
+  setUI(S.native || phoneLang());
   $('backNat').addEventListener('click', showNat);
   $('backLang').addEventListener('click', showPick);
 
@@ -4703,8 +4745,6 @@
   $('lgShare').addEventListener('click', function () { shareInvite($('lgShareNote')); });
 
   function begin() {
-    if (!S.skin) { showSkinPick(); return; }
-    if (!S.flags.gpick) { showGoalPick(begin); return; }
     if (S.native && S.target && has(S.target) && !ownLang(S.target, S.native)) loadNative(S.native, showMenu);
     else if (S.native) showPick();
     else showNat();
