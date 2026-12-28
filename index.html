@@ -613,6 +613,10 @@
 </head>
 <body>
 <div class="toast" id="toast" role="status" hidden></div>
+<div class="statask" id="newVer" role="status" hidden>
+  <b>✨ A new version is ready</b>
+  <div class="row"><button type="button" class="primary" id="newVerGo">Update</button><button type="button" class="ghost" id="newVerNo">Later</button></div>
+</div>
 <div class="party" id="party" aria-hidden="true"></div>
 <div class="cheer" id="cheer" role="status" hidden><span id="cheerI" aria-hidden="true"></span><div><b id="cheerT"></b><small id="cheerN"></small></div></div>
 <div class="dictbox" id="dictBox" role="dialog" aria-labelledby="dictT" hidden>
@@ -4478,11 +4482,19 @@
 </script>
 <script>
 if ('serviceWorker' in navigator) {
-  /* a new version is ready: show it at once if the person is still on the welcome screen, otherwise at the next start */
-  var hadOld = !!navigator.serviceWorker.controller;
+  /* a new version is ready: show it at once if the person is still on the welcome screen, otherwise offer it, because this page
+     stays the old one until it is loaded again, and on a phone it can stay open for days */
+  var hadOld = !!navigator.serviceWorker.controller, bar = document.getElementById('newVer');
   navigator.serviceWorker.addEventListener('controllerchange', function () {
     if (hadOld && !document.getElementById('welcome').hidden) location.reload();
+    else if (hadOld) bar.hidden = false;
     hadOld = true;
+  });
+  document.getElementById('newVerGo').addEventListener('click', function () { location.reload(); });
+  document.getElementById('newVerNo').addEventListener('click', function () { bar.hidden = true; });
+  /* coming back to a page that is still open does not load it, so the browser would not look for a new version */
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) navigator.serviceWorker.getRegistration().then(function (r) { return r && r.update(); }).catch(function () {});
   });
   window.addEventListener('load', function () {
     navigator.serviceWorker.register('sw.js').catch(function () {});
