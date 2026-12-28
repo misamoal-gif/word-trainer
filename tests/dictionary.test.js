@@ -43,7 +43,7 @@ process.on('unhandledRejection', (e) => { console.log(e.message); process.exit(1
   await add.click(); let s = await state(p);
   ok(s.star.en.dog === 1 && s.prog.en.st.dog.s === 'learn' && s.prog.en.st.dog.m > 5, 'added: marked, and a learned word is repeated again');
   ok((await add.textContent()) === 'Добавлено ✓' && (await p.textContent('#toast')).includes('Отмеченные слова'), 'the button and the note say so');
-  ok(/^1 /.test(await p.locator('#myList .tile', { hasText: 'Отмеченные' }).locator('small').textContent()), 'the tile "Marked words" counts it at once');
+  ok(/(^|: )1( |$)/.test(await p.locator('#myList .tile', { hasText: 'Отмеченные' }).locator('small').textContent()), 'the tile "Marked words" counts it at once');
   if (SHOTS) await p.screenshot({ path: SHOTS + '/added.png' });
   await add.click(); s = await state(p); ok(!s.star.en.dog && s.prog.en.st.dog.s === 'done', 'a second tap takes it back, the word is learned again');
   await add.click(); await p.locator('#dfRows .wib').first().click(); await p.waitForTimeout(300); ok(p.heard.some((u) => /audio\/en-GB\//.test(u)), 'the word is read aloud with its recording');
