@@ -2744,6 +2744,14 @@
     showSettings(); openSet('setAcct'); $('acctBox').hidden = false; fbLoad().catch(function () {});
     try { $('acctBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
   }
+  function setShow() {
+    $('setAuto').setAttribute('aria-pressed', S.auto ? 'true' : 'false');
+    $('setAutoV').textContent = S.auto ? 'On' : 'Off';
+    $('setSfx').setAttribute('aria-pressed', S.sfx ? 'true' : 'false'); $('setSfxV').textContent = S.sfx ? 'On' : 'Off';
+    animShow();
+    $('setStats').setAttribute('aria-pressed', S.flags.stats === 1 ? 'true' : 'false'); $('setStatsV').textContent = S.flags.stats === 1 ? 'On' : 'Off';
+    $('setGoalV').textContent = S.goal; $('setDayV').textContent = S.goal + ' cards a day';
+  }
   function showSettings() {
     var from = lastScreen;
     screen('settings'); lastScreen = from;
@@ -2751,12 +2759,7 @@
     var n = natByCode(S.native), t = byCode(S.target);
     $('setNatV').textContent = n ? (FLAG[n.code] || '') + ' ' + n.own : '—';
     $('setTgtV').textContent = t ? (FLAG[t.code] || '') + ' ' + t.name : '—';
-    $('setAuto').setAttribute('aria-pressed', S.auto ? 'true' : 'false');
-    $('setAutoV').textContent = S.auto ? 'On' : 'Off';
-    $('setSfx').setAttribute('aria-pressed', S.sfx ? 'true' : 'false'); $('setSfxV').textContent = S.sfx ? 'On' : 'Off';
-    animShow();
-    $('setStats').setAttribute('aria-pressed', S.flags.stats === 1 ? 'true' : 'false'); $('setStatsV').textContent = S.flags.stats === 1 ? 'On' : 'Off';
-    $('setGoalV').textContent = S.goal; $('setDayV').textContent = S.goal + ' cards a day';
+    setShow();
     $('setLangsV1').textContent = $('setNatV').textContent; $('setLangsV2').textContent = $('setTgtV').textContent;
     promoShow();
     closeErase();
@@ -3044,7 +3047,7 @@
       var m = S.star[S.target] = S.star[S.target] || {}, pr = P(), old = pr.st[w.id];
       if (m[w.id]) {
         delete m[w.id];
-        if (undo && old === undo.now) pr.st[w.id] = stamp(undo.was, old);
+        if (undo && old && old.m === undo.now.m) pr.st[w.id] = stamp(undo.was, old);
         undo = null;
       } else {
         m[w.id] = 1;
@@ -4032,19 +4035,21 @@
       if (move && !clean) { cloudPush(boot); return; } /* a card was answered meanwhile: compare again, nothing on the phone has changed yet */
       if (next) {
         if (move) putAside(u.uid, was, next, yes === false ? out.asked : null);
+        CHOICES.forEach(function (k) { if (next[k] === undefined && S[k] !== undefined) next[k] = S[k]; }); /* a copy saved by an app version that does not know this setting */
         var same = JSON.stringify(next) === JSON.stringify(S);
         reload = !same && (boot || (+next.rs || 0) > (+S.rs || 0) || !hasProgress(S));
-        if (!clean) next = mergeState(SY.uid === u.uid ? S : sameResets(S, next), next); /* a card was answered while the request was running */
+        if (!clean) next = mergeState(SY.uid === u.uid ? S : sameResets(S, next), next, out.seen); /* a card was answered while the request was running */
         else if (!reload) ['native', 'target', 'dir', 'lvl', 'tp', 'play'].forEach(function (k) { next[k] = S[k]; });
         S = next; WV++; cache = { key: '', list: [] };
         keep();
       }
-      SY.uid = u.uid; SY.v = 2; SY.n = out.n; SY.st = out.t; SY.mt = clean ? out.t : Math.max(SY.mt || 0, out.t + 1); delete SY.re;
+      SY.uid = u.uid; SY.v = 2; SY.n = SY.bn = out.n; SY.b = out.base; SY.st = out.t; SY.mt = clean ? out.t : Math.max(SY.mt || 0, out.t + 1); delete SY.re;
       if (reload) SY.got = 1;
       sySave(); setAcct();
       if (yes && re) dropAside(u.uid);
       said = null;
       if (next && !reload) {
+        applySkin(S.skin); applyAnim(); setShow();
         if (!$('menu').hidden) { var y = window.scrollY; showMenu(); window.scrollTo(0, y); }
         else if (!$('study').hidden) renderStats();
       }
@@ -4067,7 +4072,7 @@
       if (!mine || dn !== SY.n) {
         next = cloud;
         if (dirty && (hasData(S) || (mine && S.rs))) {
-          next = mergeState(mine ? S : sameResets(S, cloud), cloud);
+          next = mergeState(mine ? S : sameResets(S, cloud), cloud, mine && SY.b && SY.bn === SY.n ? SY.b : null);
         } else dirty = false;
       }
       if (!dn) dirty = true;
@@ -4078,7 +4083,7 @@
       next = mergeState(sameResets(slot, next || S), next || S); dirty = true;
     }
     var doc = dirty ? cloudDoc(d, old, next || S) : null;
-    return { next: next, mt: SY.mt || 0, n: doc ? doc.n : dn, t: doc ? doc.t : (d && +d.t) || 0, doc: doc };
+    return { next: next, seen: picks(S), base: picks(next || S), mt: SY.mt || 0, n: doc ? doc.n : dn, t: doc ? doc.t : (d && +d.t) || 0, doc: doc };
   }
 
   /* ---------- the move from users/{uid} to progress/{uid} (v59) ----------
@@ -4099,7 +4104,7 @@
       if (f.ask && yes) next = mergeState(sameResets(f.ask, next), next);
     }
     if (!d || (next && next !== cloud)) doc = cloudDoc(d, old, next || S);
-    return { next: next, asked: own, mt: SY.mt || 0, n: doc ? doc.n : +d.n || 0, t: doc ? doc.t : +d.t || 0, doc: doc };
+    return { next: next, asked: own, seen: picks(S), base: picks(next || S), mt: SY.mt || 0, n: doc ? doc.n : +d.n || 0, t: doc ? doc.t : +d.t || 0, doc: doc };
   }
   /* What of this phone belongs in the cloud copy C? O = the old cloud copy, same = this phone's last sync was with exactly O.
      auto = joined without asking; ask = progress that only the person can judge: words the cloud lost (or that were reset on
@@ -4191,14 +4196,61 @@
     Object.keys(objs(x.days)).forEach(function (k) { if (k > dayKey(new Date(R * 1000))) o.days[k] = x.days[k]; });
     return o;
   }
-  function mergeState(a, b) {
+  /* Marked words, own words, groups, corrected translations and settings have no time of change. Instead the phone remembers how
+     they were after its last sync (SY.b, only good together with save number SY.n): what differs from that was changed here, the
+     rest follows the cloud. That is how a removal is told apart from something the other phone added. */
+  var CHOICES = ['sfx', 'anim', 'auto', 'goal', 'skin', 'nick'];
+  function picks(s) {
+    var o = {}; CHOICES.concat('flags', 'placed', 'star', 'mine', 'groups', 'edit').forEach(function (k) { if (s[k] !== undefined) o[k] = s[k]; });
+    return JSON.parse(JSON.stringify(o));
+  }
+  function eqv(x, y) { return JSON.stringify(x) === JSON.stringify(y); }
+  /* x = this phone (changed in place), y = cloud, z = after the last sync. Changed on both: this phone wins, a removal never does. */
+  function join3(x, y, z, noRemoval) {
+    Object.keys(y).forEach(function (q) {
+      if (x[q] === undefined) { if (noRemoval || z[q] === undefined || !eqv(y[q], z[q])) x[q] = y[q]; }
+      else if (eqv(x[q], z[q])) x[q] = y[q];
+    });
+    if (!noRemoval) Object.keys(x).forEach(function (q) { if (y[q] === undefined && z[q] !== undefined && eqv(x[q], z[q])) delete x[q]; });
+    return x;
+  }
+  function byId(list) { var o = {}; (list || []).forEach(function (it) { o[it.id] = it; }); return o; }
+  function asSet(list) { var o = {}; (list || []).forEach(function (id) { o[id] = 1; }); return o; }
+  function joinLists(k, x, y, z) {
+    var X = byId(x), Y = byId(y), Z = byId(z), both = {};
+    Object.keys(X).forEach(function (id) {
+      if (!Y[id]) return;
+      var h = X[id], c = Y[id], o = Z[id] || {}, it = both[id] = Object.assign({}, h);
+      ['w', 'tr', 'n'].forEach(function (f) { if (typeof c[f] === 'string' && eqv(h[f], o[f])) it[f] = c[f]; });
+      if (k === 'groups') it.w = Object.keys(join3(asSet(h.w), asSet(c.w), asSet(o.w)));
+    });
+    join3(X, Y, Z);
+    var ids = (x || []).concat(y || []).map(function (it) { return it.id; });
+    return ids.filter(function (id, i) { return X[id] && ids.indexOf(id) === i; }).map(function (id) { return both[id] || X[id]; });
+  }
+  /* the same word added on both phones: this phone's copy takes the number of the one in the cloud */
+  function sameOwn(m, b, z) {
+    Object.keys(objs(m.mine)).forEach(function (l) {
+      var there = objs(b.mine)[l] || [], T = byId(there), Z = byId(objs(z.mine)[l]);
+      m.mine[l].forEach(function (it) {
+        if (T[it.id] || Z[it.id]) return;
+        var c = there.filter(function (o) { return o.w === it.w && o.tr === it.tr; })[0]; if (!c || byId(m.mine[l])[c.id]) return;
+        var from = 'my:' + it.id, to = 'my:' + c.id; it.id = c.id;
+        [objs((objs(m.prog)[l] || {}).st), objs(objs(m.star)[l])].forEach(function (o) { if (o[from] !== undefined) { o[to] = o[from]; delete o[from]; } });
+        (objs(m.groups)[l] || []).forEach(function (g) { g.w = (g.w || []).map(function (id) { return id === from ? to : id; }); });
+      });
+    });
+  }
+  function mergeState(a, b, z) {
     /* a = this phone, b = cloud. For every word keep the later answer (entries saved before v56 have no time:
        the further-learned one wins), and everything both sides added. Joining the same copies again changes nothing. */
     var ra = +a.rs || 0, rb = +b.rs || 0;
     if (ra < rb) return mergeState(b, sinceReset(a, rb));
     if (rb < ra) b = sinceReset(b, ra);
+    z = ra === rb ? objs(z) : {}; /* after a full reset the older side is empty on purpose: nothing was removed one by one */
     var m = JSON.parse(JSON.stringify(a)), rank = function (e) { return e.s === 'done' ? 1000 : (+e.lv || 0) + 1; };
     var later = function (x, y) { var d = (+x.m || 0) - (+y.m || 0); return d ? d > 0 : rank(x) > rank(y); };
+    sameOwn(m, b, z);
     m.prog = objs(m.prog); Object.keys(objs(b.prog)).forEach(function (l) {
       var bp = b.prog[l] || {}, mp = m.prog[l] || (m.prog[l] = { t: 0, st: {} });
       var qa = +mp.r || 0, qb = +bp.r || 0, r = Math.max(qa, qb), ta = +mp.t || 0, tb = +bp.t || 0, st = {};
@@ -4218,20 +4270,20 @@
       var x = m.days[k], y = b.days[k], sc = function (d) { return d ? (d.c || 0) + (d.tk || 0) : -1; };
       if (sc(y) > sc(x)) m.days[k] = y;
     });
-    ['ach', 'placed', 'talk', 'flags', 'edit', 'voice', 'friends'].forEach(function (k) {
-      m[k] = objs(m[k]); var y = objs(b[k]); Object.keys(y).forEach(function (q) { if (m[k][q] === undefined) m[k][q] = y[q]; });
+    ['ach', 'placed', 'talk', 'flags', 'voice', 'friends'].forEach(function (k) { m[k] = join3(objs(m[k]), objs(b[k]), objs(z[k]), true); });
+    CHOICES.forEach(function (k) { if (b[k] !== undefined && eqv(m[k], z[k])) m[k] = b[k]; });
+    ['star', 'edit', 'mine', 'groups'].forEach(function (k) {
+      m[k] = objs(m[k]); var y = objs(b[k]), o = objs(z[k]);
+      Object.keys(Object.assign({}, m[k], y)).forEach(function (l) {
+        m[k][l] = k === 'star' || k === 'edit' ? join3(objs(m[k][l]), objs(y[l]), objs(o[l])) : joinLists(k, m[k][l], y[l], o[l]);
+      });
     });
-    m.star = objs(m.star); Object.keys(objs(b.star)).forEach(function (l) {
-      var x = m.star[l] || (m.star[l] = {}); Object.keys(objs(b.star[l])).forEach(function (q) { x[q] = 1; });
-    });
-    ['mine', 'groups'].forEach(function (k) {
-      m[k] = objs(m[k]); Object.keys(objs(b[k])).forEach(function (l) {
-        var x = m[k][l] || (m[k][l] = []);
-        (b[k][l] || []).forEach(function (it) {
-          var have = x.filter(function (z) { return z.id === it.id; })[0];
-          if (!have) x.push(it);
-          else if (k === 'groups') (it.w || []).forEach(function (id) { if ((have.w || (have.w = [])).indexOf(id) < 0) have.w.push(id); });
-        });
+    Object.keys(objs(z.mine)).forEach(function (l) { /* a deleted own word leaves nothing behind, as in delMine */
+      var left = byId(m.mine[l]);
+      z.mine[l].forEach(function (it) {
+        var id = 'my:' + it.id; if (left[it.id]) return;
+        delete objs((m.prog[l] || {}).st)[id]; delete objs(m.star[l])[id];
+        (m.groups[l] || []).forEach(function (g) { g.w = (g.w || []).filter(function (q) { return q !== id; }); });
       });
     });
     var pa = objs(m.prem), pb = objs(b.prem); if (pa.trial || pb.trial) m.flags.trial = 1; if ((+pb.until || 0) > (+pa.until || 0)) m.prem = pb;
