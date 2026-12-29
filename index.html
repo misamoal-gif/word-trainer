@@ -2340,8 +2340,8 @@
     for (var i = 0; i < b.length; i++) { h ^= b.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
     return ('0000000' + h.toString(16)).slice(-8);
   }
-  /* folders named after the kind of English; a new voice gets a new folder, so that no phone plays an old copy */
-  var RECDIR = { en: 'en-GB', us: 'en-US', 'en-ex': 'en-GB-ex', 'us-ex': 'en-US-ex' };
+  /* a new voice gets a new folder, so that no phone plays an old copy */
+  var RECDIR = { en: 'en-GB', us: 'en-US', 'en-ex': 'en-GB-ex', 'us-ex': 'en-US-ex', ru: 'ru-RU', uk: 'uk-UA' };
   function playWord(dir, t, tag, rate, fail) {
     if (!wAudioOk || !window.Audio) { speak(t, tag, rate, fail); return; }
     stopRec();

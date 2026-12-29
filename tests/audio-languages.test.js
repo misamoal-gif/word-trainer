@@ -9,6 +9,9 @@ const code = html.match(/var SAYFIX = .*\n\s*var NOEAR = .*\n\s*function sayText
 const S = { target: '' };
 const { sayText, audioKey, NOEAR } = new Function('S', 'exFor', code + 'return { sayText: sayText, audioKey: audioKey, NOEAR: NOEAR };')(S, () => null);
 
+/* the folder with the recordings of a language */
+const RECDIR = new Function('return ' + html.match(/var RECDIR = (\{.*?\});/)[1])();
+
 /* length of an MP3 with a constant bit rate, from its first frame header */
 function seconds(file) {
   const b = fs.readFileSync(file);
@@ -26,7 +29,7 @@ for (const lang of ['nl', 'de', 'fr', 'es', 'it', 'pt', 'pl', 'uk', 'hu', 'tr', 
   S.target = lang;
   for (const r of JSON.parse(fs.readFileSync(path.join(ROOT, 'data', lang + '.json'), 'utf8'))) {
     if (NOEAR[lang] && NOEAR[lang][r[0]]) continue;
-    const t = sayText({ w: r[0] }, r[0]), f = path.join(ROOT, 'audio', lang, audioKey(t) + '.mp3');
+    const t = sayText({ w: r[0] }, r[0]), f = path.join(ROOT, 'audio', RECDIR[lang] || lang, audioKey(t) + '.mp3');
     n++;
     if (!fs.existsSync(f)) { bad.push(lang + ' ' + r[0] + ': no recording'); continue; }
     /* a Chinese character is a whole syllable, about 0.35 s long */
