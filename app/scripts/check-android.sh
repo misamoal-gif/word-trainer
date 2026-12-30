@@ -8,7 +8,7 @@ APK=$1; PKG=com.misamoal.wordtrainer; OUT=check; mkdir -p $OUT
 SDK=${ANDROID_HOME:-/usr/local/lib/android/sdk}; export PATH=$SDK/platform-tools:$SDK/emulator:$SDK/cmdline-tools/latest/bin:$PATH
 export ANDROID_AVD_HOME=$HOME/avd; mkdir -p "$ANDROID_AVD_HOME" # otherwise avdmanager and the emulator may look in different folders
 # whatever happens, the log ends with small screenshots as base64 text, because a log is easier to reach than an artifact
-finish() { code=$?; [ $code = 0 ] || pgrep -f qemu-system > /dev/null || { echo "the emulator died (GPU=${GPU:-}, SOUND=${SOUND:-})"; code=75; }; [ $code = 0 ] || { tail -40 $OUT/emulator.log; echo "--- after Back"; cut -c1-300 $OUT/after-back.txt 2>/dev/null; grep -E ' E/|AndroidRuntime|Capacitor' $OUT/logcat.txt 2>/dev/null | tail -60; }; bash "$(dirname "$0")/print-images.sh" $OUT; exit $code; }
+finish() { code=$?; [ $code = 0 ] || pgrep -f qemu-system > /dev/null || { echo "the emulator died (GPU=${GPU:-}, SOUND=${SOUND:-})"; code=75; }; [ $code = 0 ] || { tail -40 $OUT/emulator.log; echo "--- after Back"; cut -c1-300 $OUT/after-back.txt 2>/dev/null; echo '--- how the app ended, by Android'; timeout 20 adb shell dumpsys activity exit-info $PKG | head -60; timeout 20 adb logcat -d -b crash | tail -80; grep -E '^[EF]/|AndroidRuntime|Capacitor' $OUT/logcat.txt 2>/dev/null | cut -c1-300 | tail -80; }; bash "$(dirname "$0")/print-images.sh" $OUT; exit $code; }
 trap finish EXIT
 IMG="system-images;android-34;google_apis;x86_64"
 yes | sdkmanager --install emulator platform-tools "$IMG" > /dev/null
@@ -25,7 +25,7 @@ adb logcat -c; adb logcat -v brief > $OUT/logcat.txt &
 start() { # number of finished self-tests to wait for
   adb shell am start -W -n $PKG/.MainActivity
   sleep 9; adb exec-out screencap -p > $OUT/start-$1.png
-  for _ in $(seq 120); do [ "$(grep -c 'SELFTEST {' $OUT/logcat.txt || true)" -ge "$1" ] && break; sleep 2; done
+  for _ in $(seq 120); do [ "$(grep -c 'SELFTEST {' $OUT/logcat.txt || true)" -ge "$1" ] && break; adb shell pidof $PKG > /dev/null || { echo "the app closed by itself at start $1"; exit 1; }; sleep 2; done
 }
 start 1; adb exec-out screencap -p > $OUT/study.png
 adb shell input keyevent 4; sleep 4; adb exec-out screencap -p > $OUT/menu.png
