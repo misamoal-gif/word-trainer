@@ -6,8 +6,10 @@ set -u
 APK=$1; PKG=com.misamoal.wordtrainer
 SDK=${ANDROID_HOME:-/usr/local/lib/android/sdk}; export PATH=$SDK/platform-tools:$SDK/emulator:$SDK/cmdline-tools/latest/bin:$PATH
 export ANDROID_AVD_HOME=$HOME/avd; mkdir -p "$ANDROID_AVD_HOME"
-IMG="system-images;android-34;google_apis;x86_64"
-yes | sdkmanager --install emulator platform-tools "$IMG" > /dev/null
+yes | sdkmanager --install emulator platform-tools > /dev/null
+# API = Android versions to try, the first one that installs is used (34 = Android 14, 36 = Android 16)
+for v in ${API:-34}; do IMG="system-images;android-$v;google_apis;x86_64"; yes | sdkmanager --install "$IMG" > /dev/null 2>&1; [ -d "$SDK/system-images/android-$v/google_apis/x86_64" ] && break; IMG=; done
+[ -n "$IMG" ] || { echo "no system image of: ${API:-34}"; exit 1; }; echo "image: $IMG"
 echo no | avdmanager create avd -n t -k "$IMG" -d pixel_6 --force > /dev/null
 printf 'hw.audioOutput=no\nhw.audioInput=no\n' >> "$ANDROID_AVD_HOME/t.avd/config.ini"
 bad=0; again=0
@@ -24,8 +26,9 @@ stack() { # DIAG: what this app's threads are doing in the content provider, 2 s
   adb shell 'cat /data/anr/* 2> /dev/null' | grep -B4 -A30 -E 'ContentResolver|ContentProviderProxy|FontsContract' | cut -c1-200 | head -150; }
 for round in ${ROUNDS:-1 2 3 4 5}; do
   emulator -avd t -no-window -no-boot-anim -no-snapshot -wipe-data -gpu swangle_indirect -memory 4096 -partition-size 4096 > emu.log 2>&1 &
-  timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { echo "round $round: no boot"; adb emu kill; sleep 8; continue; }
-  sleep 10; adb install "$APK" > /dev/null; adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
+  timeout ${BOOT:-240} adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { echo "round $round: no boot"; bad=99; adb emu kill; sleep 8; continue; }
+  sleep 10; for _ in 1 2 3 4; do adb install "$APK" 2>&1 | grep -q Success && break; sleep 15; done; echo "installed: $(adb shell pm path $PKG | head -1 | cut -c1-60)"
+  echo "android $(adb shell getprop ro.build.version.release), sdk $(adb shell getprop ro.build.version.sdk), Google Play services $(adb shell dumpsys package com.google.android.gms | grep -m1 versionName | tr -d " ")"; adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
   adb logcat -G 16M; adb logcat -c; adb shell am start -W -n $PKG/.MainActivity > /dev/null
   for _ in $(seq ${WAIT:-100}); do adb logcat -d | grep -q 'SELFTEST {' && break; sleep 2; done
   if [ "${KILL:-no}" = yes ]; then # Google Play services are killed again and again while the app starts
@@ -41,7 +44,7 @@ for round in ${ROUNDS:-1 2 3 4 5}; do
       conns $n > conn.txt & cp=$!; sp= # DIAG
       if [ $n = 1 ] && [ -n "$a" ]; then stack "$a" > stack.txt & sp=$!; fi # DIAG
       adb shell 'for i in 1 2 3 4 5 6 7 8 9 10; do p=$(pidof com.google.android.gms.persistent) && kill -9 $p && echo killed; sleep 0.8; done' > k.txt; killed=$((killed+$(grep -c killed k.txt)))
-      sleep 4; b=$(adb shell pidof $PKG || true); if [ -n "$a" ] && [ "$a" = "$b" ]; then echo "kill start $n: open"; else bad=$((bad+1)); echo "kill start $n: CLOSED ($a, $b)"; fi
+      sleep 4; b=$(adb shell pidof $PKG || true); if [ -z "$a" ]; then bad=$((bad+1)); echo "kill start $n: NOT STARTED"; elif [ "$a" = "$b" ]; then echo "kill start $n: open"; else bad=$((bad+1)); echo "kill start $n: CLOSED ($a, $b)"; fi
       wait $cp $sp; sort -u conn.txt | head -12; if [ -n "$sp" ]; then echo "--- stack"; cat stack.txt; fi # DIAG (never a bare "wait": the phone itself is a background job)
     done
     echo "Google's process killed $killed times"; [ $killed -gt 12 ] || { echo "nothing was killed: the test proves nothing"; bad=99; }

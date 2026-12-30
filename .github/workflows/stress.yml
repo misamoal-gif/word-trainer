@@ -1,11 +1,12 @@
 name: Stress (temporary)
-# EXPERIMENT 2026-12-30. Three builds of the same app shell, Google Play services killed during every start:
-#   page app   = the real app (it closed 12 times of 12 on 2026-12-30)
-#   page plain = one page with plain text only
-#   page emoji = the same page with two emoji
-# plain closes too      -> any app with Android's web view closes this way; nothing in our code to repair.
-# only emoji/app close  -> the web view asks Google Play services for its emoji font; repair: ship our own emoji font in the app.
-# none closes           -> the cause is in our own page or plug-ins; read the "--- stack" lines of the app job.
+# EXPERIMENT 2026-12-30, second run. Google Play services are killed during every start.
+# The first run (Android 14, web view 113): the real app, a page with plain text and a page with emoji all closed 12 times of 12,
+# so the content of our page is not the cause. This run asks who holds the connection to Google's font provider:
+#   android16 = the real app on Android 16 with its newer web view: does a modern phone close it too
+#   webview   = the same package, but the screen is a bare web view with plain text: no Capacitor, no AppCompat screen
+#   nowebview = the same package, but the screen is an AppCompat screen with plain text: no web view at all
+# webview closes, nowebview stays open -> Android's web view itself holds the connection; nothing in our code to repair.
+# nowebview closes                     -> our shell (AndroidX libraries) holds it; repair there.
 on:
   push:
     branches: [test/emoji-crash]
@@ -16,7 +17,7 @@ jobs:
   stress:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { page: [app, plain, emoji] } }
+    strategy: { fail-fast: false, matrix: { page: [android16, webview, nowebview] } }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -29,12 +30,37 @@ jobs:
           npm ci
           sed -i 's/"loggingBehavior": "debug"/"loggingBehavior": "production"/' capacitor.config.json
           WT_SELFTEST=1 WT_PACKS_URL=https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/packs/ npm run www
-          case ${{ matrix.page }} in
-            plain) printf '<!doctype html><meta charset="utf-8"><title>t</title><h1>Hello</h1>' > www/index.html ;;
-            emoji) printf '<!doctype html><meta charset="utf-8"><title>t</title><h1>Hello \xf0\x9f\x98\x80 \xf0\x9f\x93\x9a</h1>' > www/index.html ;;
-          esac
           npx cap sync android
           cd android
+          main=app/src/main/java/com/misamoal/wordtrainer/MainActivity.java
+          if [ ${{ matrix.page }} = webview ]; then
+            {
+              echo 'package com.misamoal.wordtrainer;'
+              echo 'public class MainActivity extends android.app.Activity {'
+              echo '  @Override protected void onCreate(android.os.Bundle state) {'
+              echo '    super.onCreate(state);'
+              echo '    android.webkit.WebView view = new android.webkit.WebView(this);'
+              echo '    setContentView(view);'
+              echo '    view.loadData("<h1>Hello</h1>", "text/html", null);'
+              echo '  }'
+              echo '}'
+            } > $main
+          fi
+          if [ ${{ matrix.page }} = nowebview ]; then
+            {
+              echo 'package com.misamoal.wordtrainer;'
+              echo 'public class MainActivity extends androidx.appcompat.app.AppCompatActivity {'
+              echo '  @Override protected void onCreate(android.os.Bundle state) {'
+              echo '    super.onCreate(state);'
+              echo '    setTheme(getResources().getIdentifier("AppTheme_NoActionBar", "style", getPackageName()));'
+              echo '    androidx.appcompat.widget.AppCompatTextView view = new androidx.appcompat.widget.AppCompatTextView(this);'
+              echo '    view.setText("Hello");'
+              echo '    setContentView(view);'
+              echo '  }'
+              echo '}'
+            } > $main
+          fi
+          cat $main
           keytool -genkeypair -keystore test.jks -storepass testtest -keypass testtest -alias upload -keyalg RSA -validity 30 -dname CN=test
           printf 'storeFile=test.jks\nstorePassword=testtest\nkeyAlias=upload\nkeyPassword=testtest\n' > keystore.properties
           chmod +x gradlew
@@ -45,13 +71,13 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          [ ${{ matrix.page }} = app ] || export WAIT=5
+          if [ ${{ matrix.page }} = android16 ]; then export API="36 36.1 35" BOOT=600; else export WAIT=5; fi
           rc=0; KILL=yes ROUNDS=1 bash app/scripts/stress.sh app/android/app/build/outputs/apk/release/app-release.apk > out.txt 2>&1 || rc=$?
           cat out.txt
           # The result once more as notes of the run and as its summary: both can be read without signing in to GitHub
           note() { m=$(tr -d '\r' | cut -c1-220 | head -$2 | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }'); echo "::notice title=${{ matrix.page }} $1::$m"; }
-          { echo "closed $(grep -c '^kill start.*CLOSED' out.txt) of $(grep -c '^kill start' out.txt) starts"
-            grep -iE 'killed [0-9]+ times|nothing was killed|no boot|current webview package|^ +[0-9]+ +description' out.txt; } | note result 20
+          { echo "closed $(grep -c '^kill start.*CLOSED' out.txt), not started $(grep -c '^kill start.*NOT STARTED' out.txt), open $(grep -c '^kill start.*open' out.txt) of $(grep -c '^kill start' out.txt) starts"
+            grep -iE '^image:|^android |^installed:|killed [0-9]+ times|nothing was killed|no boot|no system image|current webview package|^ +[0-9]+ +description' out.txt; } | note result 20
           grep '^conn start' out.txt | sed -E 's/start [0-9]+ /start kill /; s/ t[0-9]: +/ /; s/-> [0-9]+:/-> /; s/ \+[0-9a-z]+$//' | sort | uniq -c | note connections 30
           grep -E 'depends on provider|DEPENDENCY|am_kill|am_proc_died|am_crash' out.txt | sed -E 's/^[0-9-]+ [0-9:.]+ *//; s/[0-9]{3,}/N/g' | sort | uniq -c | sort -rn | note why 12
           sed -n '/^--- font provider record/,/^kill start 1:/p' out.txt | note record 30
