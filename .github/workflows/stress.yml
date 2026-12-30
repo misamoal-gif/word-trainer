@@ -1,7 +1,14 @@
 name: Stress (temporary)
+# EXPERIMENT 2026-12-30. Three builds of the same app shell, Google Play services killed during every start:
+#   page app   = the real app (it closed 12 times of 12 on 2026-12-30)
+#   page plain = one page with plain text only
+#   page emoji = the same page with two emoji
+# plain closes too      -> any app with Android's web view closes this way; nothing in our code to repair.
+# only emoji/app close  -> the web view asks Google Play services for its emoji font; repair: ship our own emoji font in the app.
+# none closes           -> the cause is in our own page or plug-ins; read the "--- stack" lines of the app job.
 on:
   push:
-    branches: [claude/project-thread-o6cvuk]
+    branches: [test/emoji-crash]
     paths: [app/scripts/stress.sh, .github/workflows/stress.yml]
 permissions:
   contents: read
@@ -9,7 +16,7 @@ jobs:
   stress:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { include: [{ fix: 'no', kill: 'yes' }, { fix: 'yes', kill: 'yes' }, { fix: 'yes', kill: 'no', m: 1 }, { fix: 'yes', kill: 'no', m: 2 }, { fix: 'yes', kill: 'no', m: 3 }, { fix: 'yes', kill: 'no', m: 4 }] } }
+    strategy: { fail-fast: false, matrix: { page: [app, plain, emoji] } }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -22,7 +29,10 @@ jobs:
           npm ci
           sed -i 's/"loggingBehavior": "debug"/"loggingBehavior": "production"/' capacitor.config.json
           WT_SELFTEST=1 WT_PACKS_URL=https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/packs/ npm run www
-          [ ${{ matrix.fix }} = yes ] || { git fetch -q --depth 1 origin main; git show FETCH_HEAD:app/android/app/src/main/AndroidManifest.xml > android/app/src/main/AndroidManifest.xml; }
+          case ${{ matrix.page }} in
+            plain) printf '<!doctype html><meta charset="utf-8"><title>t</title><h1>Hello</h1>' > www/index.html ;;
+            emoji) printf '<!doctype html><meta charset="utf-8"><title>t</title><h1>Hello \xf0\x9f\x98\x80 \xf0\x9f\x93\x9a</h1>' > www/index.html ;;
+          esac
           npx cap sync android
           cd android
           keytool -genkeypair -keystore test.jks -storepass testtest -keypass testtest -alias upload -keyalg RSA -validity 30 -dname CN=test
@@ -30,11 +40,21 @@ jobs:
           chmod +x gradlew
           # Maven Central sometimes answers "429 Too Many Requests" to GitHub's machines: wait and go on from what is downloaded
           for n in 1 2 3 4; do ./gradlew assembleRelease --console=plain -q 2> gradle.err && break; tail -30 gradle.err; [ $n = 4 ] && exit 1; grep -q 429 gradle.err || exit 1; sleep $((n * 45)); done
-          grep -c EmojiCompatInitializer $(find . -path '*merged_manifest/release*' -name AndroidManifest.xml) || true
           ls -la app/build/outputs/apk/release
-      - name: Many starts without internet
+      - name: Starts while Google Play services are killed
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          [ ${{ matrix.kill }} = no ] || export KILL=yes ROUNDS=1
-          bash app/scripts/stress.sh app/android/app/build/outputs/apk/release/app-release.apk
+          [ ${{ matrix.page }} = app ] || export WAIT=5
+          rc=0; KILL=yes ROUNDS=1 bash app/scripts/stress.sh app/android/app/build/outputs/apk/release/app-release.apk > out.txt 2>&1 || rc=$?
+          cat out.txt
+          # The result once more as notes of the run and as its summary: both can be read without signing in to GitHub
+          note() { m=$(tr -d '\r' | cut -c1-220 | head -$2 | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }'); echo "::notice title=${{ matrix.page }} $1::$m"; }
+          { echo "closed $(grep -c '^kill start.*CLOSED' out.txt) of $(grep -c '^kill start' out.txt) starts"
+            grep -iE 'killed [0-9]+ times|nothing was killed|no boot|current webview package|^ +[0-9]+ +description' out.txt; } | note result 20
+          grep '^conn start' out.txt | sed -E 's/start [0-9]+ /start kill /; s/ t[0-9]: +/ /; s/-> [0-9]+:/-> /; s/ \+[0-9a-z]+$//' | sort | uniq -c | note connections 30
+          grep -E 'depends on provider|DEPENDENCY|am_kill|am_proc_died|am_crash' out.txt | sed -E 's/^[0-9-]+ [0-9:.]+ *//; s/[0-9]{3,}/N/g' | sort | uniq -c | sort -rn | note why 12
+          sed -n '/^--- font provider record/,/^kill start 1:/p' out.txt | note record 30
+          sed -n '/^--- stack (quiet start)/,/^--- font provider record/p' out.txt | grep -E 'ContentResolver|ContentProviderProxy|FontsContract|^"' | note stack 25
+          { echo '```'; tr -d '\r' < out.txt | grep -v '^ *$' | cut -c1-300 | tail -400; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          exit $rc

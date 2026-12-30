@@ -1,5 +1,7 @@
 #!/bin/bash
 # TEMPORARY: many starts without internet on a fresh phone; prints why Android says the app ended.
+# EXPERIMENT 2026-12-30: the lines marked DIAG show which connection to Google's font provider this app holds,
+# and WAIT shortens the wait for the self-test when the page under test is not the app (see stress.yml, matrix "page").
 set -u
 APK=$1; PKG=com.misamoal.wordtrainer
 SDK=${ANDROID_HOME:-/usr/local/lib/android/sdk}; export PATH=$SDK/platform-tools:$SDK/emulator:$SDK/cmdline-tools/latest/bin:$PATH
@@ -11,19 +13,36 @@ printf 'hw.audioOutput=no\nhw.audioInput=no\n' >> "$ANDROID_AVD_HOME/t.avd/confi
 bad=0; again=0
 why() { # does Android rebuild or end the app, and for which reason
   adb logcat -d -v time -b events | grep $PKG | grep -E 'wm_relaunch|wm_destroy|wm_on_destroy|am_kill|am_crash|am_proc_died|wm_finish' | cut -c1-300
-  adb logcat -d -v time -b system,main | grep -E 'Config changes=|Relaunch|DEPENDENCY|onRenderProcessGone|Render process|has died|Force stopping' | cut -c1-400 | tail -40; }
+  adb logcat -d -v time -b system,main | grep -E 'Config changes=|Relaunch|DEPENDENCY|depends on provider|onRenderProcessGone|Render process|has died|Force stopping' | cut -c1-400 | tail -40; }
+conns() { # DIAG: this app's connections to Google's font provider; "s" counts stable ones (those get the app killed), "u" unstable ones
+  for t in 1 2 3 4 5 6; do
+    adb shell dumpsys activity providers 2> /dev/null | awk -v p="$PKG" '/ContentProviderRecord\{/ { f = /fonts\.provider\.FontsProvider/ } f && index($0, p)' | sed "s/^/conn start $1 t$t: /"
+    sleep 1.2
+  done; }
+stack() { # DIAG: what this app's threads are doing in the content provider, 2 seconds after the start
+  sleep 2; adb shell "kill -3 $1"; sleep 3
+  adb shell 'cat /data/anr/* 2> /dev/null' | grep -B4 -A30 -E 'ContentResolver|ContentProviderProxy|FontsContract' | cut -c1-200 | head -150; }
 for round in ${ROUNDS:-1 2 3 4 5}; do
   emulator -avd t -no-window -no-boot-anim -no-snapshot -wipe-data -gpu swangle_indirect -memory 4096 -partition-size 4096 > emu.log 2>&1 &
   timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { echo "round $round: no boot"; adb emu kill; sleep 8; continue; }
   sleep 10; adb install "$APK" > /dev/null; adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
   adb logcat -G 16M; adb logcat -c; adb shell am start -W -n $PKG/.MainActivity > /dev/null
-  for _ in $(seq 100); do adb logcat -d | grep -q 'SELFTEST {' && break; sleep 2; done
+  for _ in $(seq ${WAIT:-100}); do adb logcat -d | grep -q 'SELFTEST {' && break; sleep 2; done
   if [ "${KILL:-no}" = yes ]; then # Google Play services are killed again and again while the app starts
     adb root; sleep 5; adb wait-for-device; adb shell cmd connectivity airplane-mode enable; killed=0
+    # DIAG: one quiet start first, nothing is killed: which connections to the font provider a normal start leaves open
+    adb shell dumpsys webviewupdate | grep -i 'current webview package' | cut -c1-200
+    adb shell am force-stop $PKG; sleep 6; adb shell am start -W -n $PKG/.MainActivity > /dev/null; a=$(adb shell pidof $PKG)
+    stack "$a" > stack.txt & sp=$!; conns quiet; wait $sp; echo "--- stack (quiet start)"; cat stack.txt
+    echo "--- font provider record, 15 seconds after the quiet start"; sleep 6
+    adb shell dumpsys activity providers 2> /dev/null | awk '/ContentProviderRecord\{/ { f = /fonts\.provider\.FontsProvider/ } f' | head -40 | cut -c1-200
     for n in $(seq 12); do
       adb shell am force-stop $PKG; sleep 6; adb shell am start -W -n $PKG/.MainActivity > /dev/null; a=$(adb shell pidof $PKG)
+      conns $n > conn.txt & cp=$!; sp= # DIAG
+      if [ $n = 1 ] && [ -n "$a" ]; then stack "$a" > stack.txt & sp=$!; fi # DIAG
       adb shell 'for i in 1 2 3 4 5 6 7 8 9 10; do p=$(pidof com.google.android.gms.persistent) && kill -9 $p && echo killed; sleep 0.8; done' > k.txt; killed=$((killed+$(grep -c killed k.txt)))
       sleep 4; b=$(adb shell pidof $PKG || true); if [ -n "$a" ] && [ "$a" = "$b" ]; then echo "kill start $n: open"; else bad=$((bad+1)); echo "kill start $n: CLOSED ($a, $b)"; fi
+      wait $cp $sp; sort -u conn.txt | head -12; if [ -n "$sp" ]; then echo "--- stack"; cat stack.txt; fi # DIAG (never a bare "wait": the phone itself is a background job)
     done
     echo "Google's process killed $killed times"; [ $killed -gt 12 ] || { echo "nothing was killed: the test proves nothing"; bad=99; }
     why; adb shell dumpsys activity exit-info $PKG | grep description | sort | uniq -c; adb emu kill; sleep 10; continue
