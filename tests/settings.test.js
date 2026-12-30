@@ -7,7 +7,7 @@ const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applica
 let bad = 0; const ok = (c, m) => { if (!c) bad++; console.log((c ? '  ok   ' : '  FAIL ') + m); };
 process.on('unhandledRejection', (e) => { console.log(e.message); process.exit(1); });
 /* what must be reachable in each group; the rest of the rows appear only in some situations */
-const GROUPS = { setAcct: ['acctBtn', 'setInvite'], setStyle: ['setSkins', 'setAnim'], setDay: ['setGoal', 'setRem'], setLangs: ['setNat', 'setTgt'], setSound: ['setSfx', 'setAuto'], setAbout: ['setTour', 'setFb', 'setPrivacy', 'setTerms', 'setStats'], setOver: ['btnReset', 'wipeBtn'] };
+const GROUPS = { setAcct: ['acctBtn', 'setInvite'], setStyle: ['setSkins', 'setAnim', 'setNext'], setDay: ['setGoal', 'setRem'], setLangs: ['setNat', 'setTgt'], setSound: ['setSfx', 'setAuto'], setAbout: ['setTour', 'setFb', 'setPrivacy', 'setTerms', 'setStats'], setOver: ['btnReset', 'wipeBtn'] };
 (async () => {
   const srv = http.createServer((q, r) => fs.readFile(path.join(SITE, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')), (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPE[path.extname(q.url.split('?')[0])] || 'text/html' }); r.end(e ? '' : b); })).listen(0);
   const url = 'http://127.0.0.1:' + srv.address().port + '/', b = await chromium.launch();

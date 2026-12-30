@@ -798,6 +798,8 @@
       <div class="setrow" id="setStyleIn" hidden>
         <div class="skins" id="setSkins"></div>
         <button type="button" class="setbtn" id="setAnim" aria-pressed="true"><span>✨ Answer animations</span><small id="setAnimV">On</small></button>
+        <button type="button" class="setbtn" id="setNext" aria-pressed="false"><span>⏭️ Next word automatically</span><small id="setNextV">Off</small></button>
+        <div class="remrow"><p class="vtip">After a correct answer the next word opens by itself. Tap the screen to stay on the answer.</p></div>
       </div>
       <button type="button" class="tile fold" id="setDay" aria-expanded="false" aria-controls="setDayIn"><span class="fi" aria-hidden="true">🎯</span><span class="ft"><b>Daily goal</b><small><span id="setDayV"></span><span>Daily reminder</span></small></span><span class="fa"></span></button>
       <div class="setrow" id="setDayIn" hidden>
@@ -1372,7 +1374,7 @@
     mix: ['🎲', 'Mix', 'All kinds of exercises in turn']
   };
   var ARTS = { nl: ['de', 'het'], de: ['der', 'die', 'das'], fr: ['le', 'la'], es: ['el', 'la'], pt: ['o', 'a'], it: ['il', 'lo', 'la'] };
-  var S = { native: '', target: '', dir: 'tn', lvl: ALL, tp: ALL, auto: false, play: 'see_cards', voice: {}, sfx: true, anim: true, goal: 50, ach: {}, placed: {}, maxCombo: 0, flags: {}, skin: '', days: {}, talk: {}, prog: {}, mine: {}, star: {}, groups: {}, edit: {} };
+  var S = { native: '', target: '', dir: 'tn', lvl: ALL, tp: ALL, auto: false, next: false, play: 'see_cards', voice: {}, sfx: true, anim: true, goal: 50, ach: {}, placed: {}, maxCombo: 0, flags: {}, skin: '', days: {}, talk: {}, prog: {}, mine: {}, star: {}, groups: {}, edit: {} };
   try {
     var saved = localStorage.getItem(KEY);
     if (saved) {
@@ -1384,6 +1386,7 @@
         S.lvl = p.lvl || ALL;
         S.tp = p.tp || ALL;
         S.auto = !!p.auto;
+        S.next = !!p.next;
         S.sfx = p.sfx !== false;
         S.anim = p.anim !== false;
         S.play = p.play === 'write' ? 'see_write' : (PLAYS.indexOf(p.play) >= 0 ? p.play : 'see_cards');
@@ -2186,7 +2189,7 @@
   }
 
   function show() {
-    finishNow();
+    finishNow(); goStop();
     hush(); closePop(); $('cheer').hidden = true; dinged = voiced = false;
     $('match').hidden = true; $('gapW').hidden = true;
     ['prompt', 'word'].forEach(function (id) { $(id).hidden = false; });
@@ -2465,7 +2468,23 @@
     try { fb.scrollIntoView({ block: 'nearest' }); } catch (e) {} /* the right answer is never under "Next" */
     goalCheck(); checkAch();
     if (curDir === 'nt' && canSpeak && (S.auto || curMode !== 'type') && !voiced) voiceLater(function () { say(0.9, ''); });
+    if (S.next && result === 'ok') goSoon();
   }
+
+  /* "Next word automatically" (Settings): after a right answer the next card opens by itself, once the voice has finished.
+     A touch or a key anywhere stops it: the person wants to stay on the answer. A mistake always waits for "Next". */
+  var goT = 0, goAt = 0;
+  function goStop() { clearTimeout(goT); goT = 0; }
+  function soundBusy() { try { return !!((wAudio && !wAudio.paused && !wAudio.ended) || (synth && (synth.speaking || synth.pending))); } catch (e) { return false; } }
+  function goStep() {
+    goT = 0;
+    if (!S.next || !answered || document.hidden || $('study').hidden || $('after').hidden) return;
+    if (soundBusy() && Date.now() - goAt < 9000) { goT = setTimeout(goStep, 250); return; }
+    show();
+  }
+  function goSoon() { goStop(); goAt = Date.now(); goT = setTimeout(goStep, 1500); }
+  document.addEventListener('pointerdown', goStop, true);
+  document.addEventListener('keydown', goStop, true);
 
   $('form').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -2765,7 +2784,7 @@
     $('setAuto').setAttribute('aria-pressed', S.auto ? 'true' : 'false');
     $('setAutoV').textContent = S.auto ? 'On' : 'Off';
     $('setSfx').setAttribute('aria-pressed', S.sfx ? 'true' : 'false'); $('setSfxV').textContent = S.sfx ? 'On' : 'Off';
-    animShow();
+    animShow(); nextShow();
     $('setStats').setAttribute('aria-pressed', S.flags.stats === 1 ? 'true' : 'false'); $('setStatsV').textContent = S.flags.stats === 1 ? 'On' : 'Off';
     $('setGoalV').textContent = S.goal; $('setDayV').textContent = S.goal + ' cards a day';
   }
@@ -3490,7 +3509,7 @@
   $('wipeYes').addEventListener('click', function () {
     var rs = resetTime(), tried = trialUsed();
     try { localStorage.removeItem(KEY); } catch (e) {}
-    S = { native: '', target: '', dir: 'tn', lvl: ALL, tp: ALL, auto: false, play: 'see_cards', voice: {}, sfx: true, anim: true, goal: 50, ach: {}, placed: {}, maxCombo: 0, flags: {}, skin: '', days: {}, talk: {}, prog: {}, mine: {}, star: {}, groups: {}, edit: {} };
+    S = { native: '', target: '', dir: 'tn', lvl: ALL, tp: ALL, auto: false, next: false, play: 'see_cards', voice: {}, sfx: true, anim: true, goal: 50, ach: {}, placed: {}, maxCombo: 0, flags: {}, skin: '', days: {}, talk: {}, prog: {}, mine: {}, star: {}, groups: {}, edit: {} };
     if (tried) { S.flags.trial = 1; try { localStorage.setItem(TRIALK, '1'); } catch (e) {} }
     if (owner()) { S.rs = rs; save(); } /* tells the other devices that this was a reset, not a loss */
     if (fbUser) {
@@ -3901,6 +3920,8 @@
     S.anim = !S.anim; save(); applyAnim(); animShow();
     cheer(10); /* turned on: shows what it looks like */
   });
+  function nextShow() { $('setNext').setAttribute('aria-pressed', S.next ? 'true' : 'false'); $('setNextV').textContent = S.next ? 'On' : 'Off'; }
+  $('setNext').addEventListener('click', function () { S.next = !S.next; save(); nextShow(); });
   $('setSfx').addEventListener('click', function () {
     S.sfx = !S.sfx; save();
     $('setSfx').setAttribute('aria-pressed', S.sfx ? 'true' : 'false'); $('setSfxV').textContent = S.sfx ? 'On' : 'Off';
@@ -3957,7 +3978,7 @@
     gone = true; clearTimeout(pushT);
   }
   /* an empty app that keeps only the settings of the phone itself */
-  function freshState() { return { native: S.native, skin: S.skin, sfx: S.sfx, anim: S.anim, auto: S.auto, voice: S.voice }; }
+  function freshState() { return { native: S.native, skin: S.skin, sfx: S.sfx, anim: S.anim, auto: S.auto, next: S.next, voice: S.voice }; }
   /* before the owner changes: keep what the cloud does not have yet. false = no room, so nothing may be removed */
   function setAside() {
     var o = owner(); if (!o || (SY.uid === o && SY.v === 2 && (SY.mt || 0) <= (SY.st || 0))) return true;
@@ -4250,7 +4271,7 @@
   /* Marked words, own words, groups, corrected translations and settings have no time of change. Instead the phone remembers how
      they were after its last sync (SY.b, only good together with save number SY.n): what differs from that was changed here, the
      rest follows the cloud. That is how a removal is told apart from something the other phone added. */
-  var CHOICES = ['sfx', 'anim', 'auto', 'goal', 'skin', 'nick'];
+  var CHOICES = ['sfx', 'anim', 'auto', 'next', 'goal', 'skin', 'nick'];
   function picks(s) {
     var o = {}; CHOICES.concat('flags', 'placed', 'star', 'mine', 'groups', 'edit').forEach(function (k) { if (s[k] !== undefined) o[k] = s[k]; });
     return JSON.parse(JSON.stringify(o));
