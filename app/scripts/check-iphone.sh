@@ -11,7 +11,8 @@ xcrun simctl install "$ID" "$APP"
 for n in 1 2; do
   xcrun simctl launch --console-pty --terminate-running-process "$ID" $PKG >> $OUT/log.txt 2>&1 &
   sleep 8; xcrun simctl io "$ID" screenshot $OUT/start-$n.png
-  for _ in $(seq 90); do [ "$(grep -c 'SELFTEST {' $OUT/log.txt || true)" -ge "$n" ] && break; sleep 2; done
+  # stops as soon as the result is there; a busy Mac was not done after 3 minutes with the very first start
+  for _ in $(seq 270); do [ "$(grep -c 'SELFTEST {' $OUT/log.txt || true)" -ge "$n" ] && break; sleep 2; done
   xcrun simctl io "$ID" screenshot $OUT/study-$n.png
 done
 grep -hoE '(SELFTEST \{.*|SCREEN [a-zA-Z]+)' $OUT/log.txt | tee $OUT/result.txt || exit 1
