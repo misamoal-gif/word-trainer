@@ -37,8 +37,10 @@
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
 
-        <!-- Without the emoji font that a library asks Google Play services for at every start: the web view does not use it, and when
-             Play services restarted in that moment, Android closed this app together with them (2026-12-29, 2026-12-30). -->
+        <!-- Without the emoji font that a library asks Google Play services for at every start: the web view does not use it.
+             This does NOT stop Android from closing the app when Play services restart. Checked on virtual phones (2026-12-30):
+             on Android 14 with web view 113 the web view itself keeps a connection to Google's font provider, and the app closed
+             12 times of 12, also as a bare web view without Capacitor; on Android 16 with web view 133 it stayed open 12 of 12. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

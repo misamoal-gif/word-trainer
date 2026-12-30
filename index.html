@@ -628,7 +628,7 @@
   .week.fc i { background: #7FD8FF; }
   #rFrz, #rFrz2 { display: block; margin-top: 4px; }
   #ftIn { width: 100%; box-sizing: border-box; font: 500 1rem/1.4 var(--body); padding: 12px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); resize: vertical; }
-  .ftip { font-size: 0.875rem; }
+  .ftip { color: var(--onbg); } /* a tester could hardly read the small, pale tip (2026-12) */
   .ftrows, .lgrows { display: flex; flex-direction: column; gap: 6px; }
   .ftrow { display: flex; align-items: center; gap: 10px; background: var(--surface); color: var(--fg); border-radius: 12px; padding: 10px 12px; }
   .ftrow input { width: 20px; height: 20px; flex: none; }
@@ -958,7 +958,7 @@
     <button type="button" class="back" id="backFt">← Menu</button>
     <h2 class="q">Words from a text</h2>
     <p class="sub2">Paste a text: a message, an article, song lyrics. We find the words you can learn from it.</p>
-    <p class="sub2 ftip">📷 Text on a photo? On your phone, open the photo, press and hold the text, tap “Copy” and paste it here.</p>
+    <p class="sub2 ftip">📷 Text on a photo? The app does not read photos. First copy the text in your phone's gallery (press and hold the text, or use Google Lens), then paste it here.</p>
     <textarea id="ftIn" rows="6" maxlength="6000" placeholder="Paste a text here" aria-label="Paste a text here"></textarea>
     <button type="button" class="primary" id="ftGo">🔎 Find words</button>
     <div id="ftRes" hidden>
@@ -3106,7 +3106,7 @@
   /* ---------- my words, word list, groups, marked words ---------- */
   function renderMy(all, stat, go) {
     var M = $('myList'); M.textContent = '';
-    M.appendChild(tile('📋 Word list', 'Progress, edit, mark', 0, 0, 'nopc', function () { showWords(ALL); }));
+    M.appendChild(tile('📋 Word list', 'Progress, edit, create groups', 0, 0, 'nopc', function () { showWords(ALL); }));
     M.appendChild(tile('➕ Add your words', 'Your own words', 0, 0, 'nopc', showAdd));
     M.appendChild(tile('📝 Words from a text', 'Paste a text, find its words', 0, 0, 'nopc', showFt));
     var sl = all.filter(function (w) { return inTp(w, 'star'); });
