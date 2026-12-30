@@ -12,12 +12,22 @@ bad=0; again=0
 why() { # does Android rebuild or end the app, and for which reason
   adb logcat -d -v time -b events | grep $PKG | grep -E 'wm_relaunch|wm_destroy|wm_on_destroy|am_kill|am_crash|am_proc_died|wm_finish' | cut -c1-300
   adb logcat -d -v time -b system,main | grep -E 'Config changes=|Relaunch|DEPENDENCY|onRenderProcessGone|Render process|has died|Force stopping' | cut -c1-400 | tail -40; }
-for round in 1 2 3 4 5; do
+for round in ${ROUNDS:-1 2 3 4 5}; do
   emulator -avd t -no-window -no-boot-anim -no-snapshot -wipe-data -gpu swangle_indirect -memory 4096 -partition-size 4096 > emu.log 2>&1 &
   timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { echo "round $round: no boot"; adb emu kill; sleep 8; continue; }
   sleep 10; adb install "$APK" > /dev/null; adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
   adb logcat -G 16M; adb logcat -c; adb shell am start -W -n $PKG/.MainActivity > /dev/null
   for _ in $(seq 100); do adb logcat -d | grep -q 'SELFTEST {' && break; sleep 2; done
+  if [ "${KILL:-no}" = yes ]; then # Google Play services are killed again and again while the app starts
+    adb root; sleep 5; adb wait-for-device; adb shell cmd connectivity airplane-mode enable; killed=0
+    for n in $(seq 12); do
+      adb shell am force-stop $PKG; sleep 6; adb shell am start -W -n $PKG/.MainActivity > /dev/null; a=$(adb shell pidof $PKG)
+      adb shell 'for i in 1 2 3 4 5 6 7 8 9 10; do p=$(pidof com.google.android.gms.persistent) && kill -9 $p && echo killed; sleep 0.8; done' > k.txt; killed=$((killed+$(grep -c killed k.txt)))
+      sleep 4; b=$(adb shell pidof $PKG || true); if [ -n "$a" ] && [ "$a" = "$b" ]; then echo "kill start $n: open"; else bad=$((bad+1)); echo "kill start $n: CLOSED ($a, $b)"; fi
+    done
+    echo "Google's process killed $killed times"; [ $killed -gt 12 ] || { echo "nothing was killed: the test proves nothing"; bad=99; }
+    why; adb shell dumpsys activity exit-info $PKG | grep description | sort | uniq -c; adb emu kill; sleep 10; continue
+  fi
   for n in 1 2 3; do
     adb shell am force-stop $PKG; adb shell cmd connectivity airplane-mode enable; sleep 4
     adb shell am start -W -n $PKG/.MainActivity > /dev/null; sleep 18

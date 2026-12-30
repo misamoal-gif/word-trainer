@@ -9,8 +9,10 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
+        <!-- configChanges: everything Android may change under an open app. For a missing one Android rebuilds the screen, and the app
+             jumps back to its start page; assetsPaths (an update of the web view or of the system's looks) did that on 2026-12-30. -->
         <activity
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density|mcc|mnc|touchscreen|layoutDirection|colorMode|fontWeightAdjustment|grammaticalGender|assetsPaths"
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.Launch"
@@ -33,6 +35,16 @@
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
+        </provider>
+
+        <!-- Without the emoji font that a library asks Google Play services for at every start: the web view does not use it, and when
+             Play services restarted in that moment, Android closed this app together with them (2026-12-29, 2026-12-30). -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data android:name="androidx.emoji2.text.EmojiCompatInitializer" tools:node="remove" />
         </provider>
     </application>
 

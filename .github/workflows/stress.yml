@@ -9,7 +9,7 @@ jobs:
   stress:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { fix: ['no', 'yes'], m: [1, 2, 3] } }
+    strategy: { fail-fast: false, matrix: { include: [{ fix: 'no', kill: 'yes' }, { fix: 'yes', kill: 'yes' }, { fix: 'yes', kill: 'no', m: 1 }, { fix: 'yes', kill: 'no', m: 2 }, { fix: 'yes', kill: 'no', m: 3 }, { fix: 'yes', kill: 'no', m: 4 }] } }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -22,8 +22,7 @@ jobs:
           npm ci
           sed -i 's/"loggingBehavior": "debug"/"loggingBehavior": "production"/' capacitor.config.json
           WT_SELFTEST=1 WT_PACKS_URL=https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/packs/ npm run www
-          [ ${{ matrix.fix }} = no ] || sed -i 's/|navigation|density"/|navigation|density|mcc|mnc|touchscreen|layoutDirection|colorMode|fontWeightAdjustment|grammaticalGender|assetsPaths"/' android/app/src/main/AndroidManifest.xml
-          grep configChanges android/app/src/main/AndroidManifest.xml
+          [ ${{ matrix.fix }} = yes ] || { git fetch -q --depth 1 origin main; git show FETCH_HEAD:app/android/app/src/main/AndroidManifest.xml > android/app/src/main/AndroidManifest.xml; }
           npx cap sync android
           cd android
           keytool -genkeypair -keystore test.jks -storepass testtest -keypass testtest -alias upload -keyalg RSA -validity 30 -dname CN=test
@@ -31,9 +30,11 @@ jobs:
           chmod +x gradlew
           # Maven Central sometimes answers "429 Too Many Requests" to GitHub's machines: wait and go on from what is downloaded
           for n in 1 2 3 4; do ./gradlew assembleRelease --console=plain -q 2> gradle.err && break; tail -30 gradle.err; [ $n = 4 ] && exit 1; grep -q 429 gradle.err || exit 1; sleep $((n * 45)); done
+          grep -c EmojiCompatInitializer $(find . -path '*merged_manifest/release*' -name AndroidManifest.xml) || true
           ls -la app/build/outputs/apk/release
       - name: Many starts without internet
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          [ ${{ matrix.kill }} = no ] || export KILL=yes ROUNDS=1
           bash app/scripts/stress.sh app/android/app/build/outputs/apk/release/app-release.apk
