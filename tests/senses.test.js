@@ -24,4 +24,12 @@ for (const w of ['second', 'interest', 'right']) assert(/;/.test(data.en.find((r
 for (const l of Object.keys(data)) if (l !== 'en' && l !== 'us') for (const r of data[l]) if (/\)$/.test(r[2])) for (const n of NATIVES) {
   const t = shown(l, r[0], n); assert(t && t.split(';').every((x) => x.trim()), n + ': "' + r[2] + '" is ' + t);
 }
+
+/* Portuguese is the Portuguese of Portugal, not of Brazil */
+const BRAZIL = /(^|[\s;,(])(ônibus|celular|trem|trens|geladeira|banheiro|café da manhã|xícara|suco|sorvete|aeromoça|esporte|usuário|abacaxi|pedágio|caminhão|carteira de motorista|açougue|gênero|acadêmic[oa]|econômic[oa]|bebê|planejar|gerenciar)(?=$|[\s;,)])/;
+for (const g in nat.pt) assert(!BRAZIL.test(nat.pt[g]), 'pt: "' + g + '" is Brazilian: ' + nat.pt[g]);
+
+/* the example shows the meaning that the card teaches */
+for (const [l, w, wrong] of [['fr', 'la souris', 'ordinateur'], ['es', 'la izquierda', 'gira'], ['es', 'la derecha', 'farmacia'], ['hu', 'sakk', 'matt'], ['pl', 'sędzia', 'kartk'], ['ru', 'тогда', 'завтра']])
+  assert(!json('ex/' + l + '.json')[w].includes(wrong), l + ' ' + w + ': the example has another meaning');
 console.log('ok: each word shows only its own meanings');

@@ -1253,7 +1253,7 @@
     { code: 'uk', name: 'Ukrainian', own: 'Українська', tts: 'uk-UA' },
     { code: 'fr', name: 'French', own: 'Français', tts: 'fr-FR', art: /^(le|la|les|l|un|une) / },
     { code: 'de', name: 'German', own: 'Deutsch', tts: 'de-DE', art: /^(der|die|das|ein|eine) / },
-    { code: 'pt', name: 'Portuguese', own: 'Português', tts: 'pt-BR', art: /^(o|a|os|as|um|uma) / },
+    { code: 'pt', name: 'Portuguese', own: 'Português', tts: 'pt-PT', art: /^(o|a|os|as|um|uma) / },
     { code: 'it', name: 'Italian', own: 'Italiano', tts: 'it-IT', art: /^(il|lo|la|l|i|gli|le|un|uno|una) / },
     { code: 'pl', name: 'Polish', own: 'Polski', tts: 'pl-PL' },
     { code: 'zh', name: 'Chinese', own: '中文', tts: 'zh-CN', note: 'with pinyin' },
@@ -1438,10 +1438,11 @@
     }
     (DATA[S.target] || []).forEach(function (r, i) {
       var orig = String((nat.col ? r[nat.col] : (NG[nat.code] || {})[glossKey(S.target, r)]) || '');
-      var gl = splitGl(ed[r[0]] !== undefined ? ed[r[0]] : orig);
+      var id = r[8] || r[0]; /* r[8] = the word this row had before it was corrected: progress, stars and groups stay under it */
+      var gl = splitGl(ed[id] !== undefined ? ed[id] : orig);
       if (!gl.length) return;
       var acc = mkAcc(gl);
-      out.push({ orig: orig, edited: ed[r[0]] !== undefined, id: r[0], w: r[0], en: S.target === 'en' ? r[0] : String(r[2] || '').split(';')[0], enAll: String(r[2] || '').split(';').join(' '), lv: r[1], gl: gl, acc: acc, ro: r[4] || '', alt: r[5] || '', tp: String(r[7] || 'other').split(',') });
+      out.push({ orig: orig, edited: ed[id] !== undefined, id: id, w: r[0], en: S.target === 'en' ? r[0] : String(r[2] || '').split(';')[0], enAll: String(r[2] || '').split(';').join(' '), lv: r[1], gl: gl, acc: acc, ro: r[4] || '', alt: r[5] || '', tp: String(r[7] || 'other').split(',') });
     });
     (S.mine[S.target] || []).forEach(function (m) {
       var gl = splitGl(m.tr, true); if (!gl.length || !m.w) return;
@@ -1471,13 +1472,15 @@
   /* noun with article: {a: article, n: noun, o: article choices} */
   function artInfo(w) {
     var o = ARTS[S.target]; if (!o || !w || !w.w) return null;
-    var p = w.w.split(' '); if (p.length !== 2 || o.indexOf(p[0]) < 0) return null;
+    var p = noNote(w.w).split(' '); if (p.length !== 2 || o.indexOf(p[0]) < 0) return null;
     if (S.target === 'de' && p[1].charAt(0) === p[1].charAt(0).toLowerCase()) return null;
     return { a: p[0], n: p[1], o: o };
   }
+  /* "o rato (computador)": the note in brackets is not part of the word */
+  function noNote(t) { return String(t).replace(/\s*\([^)]*\)/g, '').trim() || String(t); }
   function bareWord(w) {
     var a = artInfo(w); if (a) return a.n;
-    var x = String(w.w).replace(/^(zich|sich|se|s'|si|to) /i, '').replace(/^[lL]['’]/, '');
+    var x = noNote(w.w).replace(/^(zich|sich|se|s'|si|to) /i, '').replace(/^[lL]['’]/, '');
     var o = ARTS[S.target], p = x.split(' '); if (o && p.length > 2 && o.indexOf(p[0]) >= 0) x = p.slice(1).join(' ');
     if (S.target === 'ar') x = x.replace(/[\u064B-\u065F\u0670]/g, '');
     return x;
@@ -1541,7 +1544,7 @@
       cands = w.acc.map(norm);
       forms = [a];
     } else {
-      cands = [w.w, w.alt, w.ro].filter(Boolean).map(norm);
+      cands = [w.w, noNote(w.w), w.alt, w.ro].filter(Boolean).map(norm);
       cands = cands.concat(cands.map(stripArt));
       forms = [a, stripArt(a)];
     }
@@ -2340,8 +2343,8 @@
     for (var i = 0; i < b.length; i++) { h ^= b.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
     return ('0000000' + h.toString(16)).slice(-8);
   }
-  /* folders named after the kind of English; a new voice gets a new folder, so that no phone plays an old copy */
-  var RECDIR = { en: 'en-GB', us: 'en-US', 'en-ex': 'en-GB-ex', 'us-ex': 'en-US-ex' };
+  /* a new voice gets a new folder, so that no phone plays an old copy */
+  var RECDIR = { en: 'en-GB', us: 'en-US', 'en-ex': 'en-GB-ex', 'us-ex': 'en-US-ex', ru: 'ru-RU', uk: 'uk-UA' };
   function playWord(dir, t, tag, rate, fail) {
     if (!wAudioOk || !window.Audio) { speak(t, tag, rate, fail); return; }
     stopRec();
@@ -2489,7 +2492,7 @@
     listenVoice(lg.tts, b, function (alts, err) {
       if (cur !== card) return; /* another card is open by now */
       if (!alts) { if (err) micResult('bad', err); else $('micRes').hidden = true; return; }
-      var r = bestSim(alts, [cur.w, cur.alt, cur.ro].filter(Boolean)), pc = Math.round(r.s * 100);
+      var r = bestSim(alts, [cur.w, noNote(cur.w), cur.alt, cur.ro].filter(Boolean)), pc = Math.round(r.s * 100);
       track(function (d) { d.tk++; });
       save();
       if (r.s >= 0.85) { micResult('good', pc + '% · You said: “' + r.t + '”', '✅ You pronounce it right!'); fx(true); toast('✅ You pronounce it right!'); }
@@ -2505,7 +2508,7 @@
     listenVoice(lg.tts, $('micAns'), function (alts, err) {
       if (answered || cur !== card) return; /* already answered by typing, or another card is open */
       if (!alts) { note(err); return; }
-      var r = bestSim(alts, [cur.w, cur.alt, cur.ro].filter(Boolean));
+      var r = bestSim(alts, [cur.w, noNote(cur.w), cur.alt, cur.ro].filter(Boolean));
       $('ans').value = r.t;
       var j = judge(cur, r.t);
       if (j === 'no' && r.s >= 0.8) j = 'near';
@@ -3693,7 +3696,7 @@
     var map = {}, mx = 1;
     words().forEach(function (w) {
       var g = w.gl.slice(0, 3).join(', ');
-      [w.w, w.alt, stripArt(norm(w.w))].filter(Boolean).forEach(function (f) {
+      [w.w, noNote(w.w), w.alt, stripArt(norm(noNote(w.w)))].filter(Boolean).forEach(function (f) {
         var k = dictNorm(f); if (k && !map[k]) { map[k] = { w: w.w, g: g, rec: w.mine ? null : w }; if (k.length > mx) mx = k.length; }
       });
     });
