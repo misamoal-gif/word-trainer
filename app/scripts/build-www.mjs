@@ -47,6 +47,7 @@ edit("    refBanner();\n    applyFreeze();\n", "    refBanner();\n    applyFreez
 edit("a.src = 'audio/' + (RECDIR[dir] || dir) + '/' + audioKey(t) + '.mp3';", 'a.src = WTPACK.audio(RECDIR[dir] || dir, audioKey(t));');
 edit("var src = 'pic/' + f + '.webp', old", 'var src = WTPACK.pic(f), old');
 edit(/<script>\nif \('serviceWorker' in navigator\) \{[\s\S]*?<\/script>\n/.exec(html)?.[0] ?? 'service worker script', ''); /* the files are already on the phone */
+if (process.env.WT_SELFTEST || process.env.WT_FB_CONFIG) edit(/VISITS = 'https:[^']*'/.exec(html)?.[0] ?? 'visit counter address', "VISITS = ''"); /* tests are not visitors */
 writeFileSync(join(www, 'index.html'), html);
 
 for (const f of ['privacy.html', 'terms.html', 'delete-account.html', 'dialogs.json', 'an.js']) cpSync(join(site, f), join(www, f));

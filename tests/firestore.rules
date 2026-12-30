@@ -81,6 +81,23 @@ service cloud.firestore {
       allow delete: if isMe(owner) || isMe(friend);
     }
 
+    // Visit counter: visits/{UTC day} holds only four numbers. Anyone can add 1 to them, for today (a day either way, for phones
+    // with a wrong clock); nobody can read them from the app, lower them or store anything else (read them in the Firebase console).
+    match /visits/{day} {
+      function was(f) { return resource == null ? 0 : resource.data.get(f, 0); }
+      function plus(f) { return request.resource.data.get(f, 0) - was(f); }
+      function one(kind) {
+        return plus(kind + '_opens') == 1 && plus(kind + '_people') in [0, 1];
+      }
+      function none(kind) { return plus(kind + '_opens') == 0 && plus(kind + '_people') == 0; }
+      function now(shift) { return (request.time + duration.value(shift, 'd')).toMillis(); }
+      function start() { return timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10])).toMillis(); }
+      allow create, update: if day.matches('^20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]$')
+        && start() > now(-2) && start() <= now(1)
+        && request.resource.data.keys().hasOnly(['app_people', 'app_opens', 'site_people', 'site_opens'])
+        && ((one('app') && none('site')) || (one('site') && none('app')));
+    }
+
     // Feedback: anyone can send, nobody can read from the app (read it in the Firebase console).
     match /feedback/{id} {
       allow create: if request.resource.data.keys().hasOnly(['m', 't', 'nat', 'tgt', 'ui', 'u', 'e'])

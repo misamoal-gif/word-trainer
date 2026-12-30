@@ -87,5 +87,15 @@ async function accounts() {
   await test('the old copy is what it was', async () => { const r = (await yes(find(anna, byId('EQUAL', ref(anna.uid)), 1))).body[0].document.fields; eq([r.s.stringValue, +r.t.integerValue, Object.keys(r).sort()], [old(0).s, anna.t, ['s', 't', 'v']], 'old copy'); });
   await test('deleting the account: both copies go in one step', async () => { await yes(commit(dora, put('progress/' + dora.uid, now(1, dora.t)))); await yes(commit(dora, del('progress/' + dora.uid), del('users/' + dora.uid))); eq(ids(await find(dora, byId('EQUAL', ref(dora.uid)), 1)), [], 'old copy'); });
 
+  console.log('\nVisit counter, visits/{day}');
+  const dayOf = (shift) => new Date(Date.now() + shift * 864e5).toISOString().slice(0, 10), today = dayOf(0), V = 'visits/' + today;
+  const add = (path, o) => ({ transform: { document: at(path), fieldTransforms: Object.keys(o).map((f) => ({ fieldPath: f, increment: { integerValue: String(o[f]) } })) } });
+  await test('first opening of the day, then the site and a second opening', async () => { await yes(commit(null, add(V, { app_opens: 1, app_people: 1 }))); await yes(commit(null, add(V, { site_opens: 1, site_people: 1 }))); await yes(commit(null, add(V, { app_opens: 1 }))); });
+  await test('a phone with the clock a day off', async () => { await yes(commit(null, add('visits/' + dayOf(-1), { app_opens: 1 }))); await yes(commit(null, add('visits/' + dayOf(1), { app_opens: 1 }))); });
+  await test('another day or name: refused', async () => { for (const d of [dayOf(-3), dayOf(3), 'total', '2026-99-99']) await no(commit(null, add('visits/' + d, { app_opens: 1 }))); });
+  await test('more than 1, less than 0, only people, both kinds, another field: refused', async () => { for (const o of [{ app_opens: 2 }, { app_opens: -1 }, { app_people: 1 }, { app_opens: 1, app_people: 2 }, { app_opens: 1, app_people: -1 }, { app_opens: 1, site_opens: 1 }, { app_opens: 1, x: 1 }]) await no(commit(null, add(V, o))); });
+  await test('setting, deleting, reading: refused, also for a signed-in player', async () => { for (const w of [null, bob]) { await no(commit(w, put(V, { app_opens: 0 }))); await no(commit(w, del(V))); await no(get(w, V)); } });
+  if (!LIVE) await test('the numbers are right', async () => { const f = (await yes(get({ token: 'owner' }, V))).body[0].found.fields; eq(Object.keys(f).sort().map((k) => k + '=' + f[k].integerValue), ['app_opens=2', 'app_people=1', 'site_opens=1', 'site_people=1'], 'numbers'); });
+
   console.log(`\n${ok} passed, ${bad} failed`); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log(e.message); process.exit(1); });

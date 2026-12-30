@@ -3,7 +3,7 @@
    чтобы у пользователей обновился кэш.
    PICS хранит картинки слов и при обновлении сайта не стирается. Меняйте его номер, только если перерисована картинка
    со старым именем файла. */
-const CACHE = 'woordtrainer-v85';
+const CACHE = 'woordtrainer-v86';
 const PICS = 'wt-pic-1';
 const REMINDER = 'wt-reminder'; /* written by index.html: what to say on each day */
 const ASSETS = [
