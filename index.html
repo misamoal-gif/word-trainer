@@ -3760,7 +3760,9 @@
       closePop(); buildDict(); sp.classList.add('on');
       var hit = lookup(text), p = document.createElement('p'); p.className = 'wpop'; p.setAttribute('role', 'status');
       var b = document.createElement('b'); b.textContent = text; b.setAttribute('lang', S.target); p.appendChild(b);
-      if (hit && hit.base) { var h = document.createElement('span'); h.textContent = ' (' + hit.w + ')'; h.setAttribute('lang', S.target); p.appendChild(h); }
+      /* a noun is shown with its article, so that the gender is learned too: "Haus (das Haus) = house" */
+      var full = hit && (hit.base ? hit.w : (artInfo({ w: hit.w }) ? noNote(hit.w) : ''));
+      if (full) { var h = document.createElement('span'); h.textContent = ' (' + full + ')'; h.setAttribute('lang', S.target); p.appendChild(h); }
       p.appendChild(document.createTextNode(hit ? ' = ' + hit.g : (trText ? ' · not in the dictionary. Whole phrase: ' + trText : ' · not in the dictionary')));
       document.body.appendChild(p);
       var r = sp.getClientRects()[0] || sp.getBoundingClientRect(), w = p.offsetWidth, vw = document.documentElement.clientWidth, mid = r.left + r.width / 2;
