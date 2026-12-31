@@ -4415,7 +4415,8 @@
   $('acctUp').addEventListener('click', function () { var c = acctCreds(); if (c) acctGo(function (f) { return f.signUp(c[0], c[1]); }); });
   $('acctForgot').addEventListener('click', function () {
     var e = $('acctEmail').value.trim(); if (!e) { acctMsg('Enter your email first.'); return; }
-    fbLoad().then(function (f) { return f.reset(e); }).then(function () { acctMsg('We sent you an email to reset your password.'); }, acctErr);
+    /* the server says "done" also for an address without an account, and says nothing about an account made with Google */
+    fbLoad().then(function (f) { return f.reset(e); }).then(function () { acctMsg('If this email has an account, a message to reset the password is on its way. Check your Spam folder too. If you signed in with Google, you do not need a password.'); }, acctErr);
   });
   $('acctOut').addEventListener('click', function () {
     var f = window.WTFB; if (!f) return;
