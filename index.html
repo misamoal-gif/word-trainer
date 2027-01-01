@@ -2038,7 +2038,8 @@
       var t = set(d.style, i); if (t) d.textContent = t; else d.style.background = cols[i % cols.length];
       L.appendChild(d); all.push(d);
     }
-    setTimeout(function () { all.forEach(function (d) { d.remove(); }); }, ms);
+    /* counted from the first picture on the screen: the first sound of a visit can hold the page so long that the pieces were gone unseen */
+    requestAnimationFrame(function () { setTimeout(function () { all.forEach(function (d) { d.remove(); }); }, ms); });
   }
   function between(a, b) { return a + Math.random() * (b - a); }
   function confetti(n) {
